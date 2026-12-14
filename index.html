@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Team App Portal</title>
+  <title>Portal App v1.0.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2010,369 +2010,392 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
+    const APP_VERSION = "v1.0.1";
+    const APP_TITLE = `Portal App ${APP_VERSION}`;
+
     const LIME_BUBBLE_SVG = `
       <svg class="w-8 h-8 sm:w-9 sm:h-9 text-white drop-shadow" fill="currentColor" viewBox="0 0 24 24">
         <path d="M12 3C6.48 3 2 6.82 2 11.5c0 2.58 1.37 4.88 3.52 6.44-.15 1.15-.63 2.33-1.26 3.16-.18.23-.01.57.28.53 1.72-.23 3.36-.92 4.44-1.55.96.27 1.98.42 3.02.42 5.52 0 10-3.82 10-8.5S17.52 3 12 3zm-3.5 9.75a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm3.5 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm3.5 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/>
       </svg>
     `;
 
-    const BUILTIN_APPS = [
-      {
-        id: "builtin_grade",
+    const BUILTIN_APPS = {
+      "grade": {
+        id: "grade",
         name: "GRADE",
-        url: "https://19f7907-creator.github.io/GRADE-/",
+        url: "https://yoshi132.github.io/GRADE/",
         emoji: "📊",
         gradient: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
-        type: "iframe"
+        isBuiltIn: true,
+        type: "external"
       },
-      {
-        id: "builtin_study_island",
+      "study-island": {
+        id: "study-island",
         name: "勉強アイランド",
-        url: "https://yuyake1212.github.io/study-island/",
+        url: "https://yoshi132.github.io/study-island/",
         emoji: "🏝️",
         gradient: "linear-gradient(135deg, #10b981 0%, #047857 100%)",
-        type: "iframe"
+        isBuiltIn: true,
+        type: "external"
       },
-      {
-        id: "builtin_registry",
+      "app-registry": {
+        id: "app-registry",
         name: "アプリ登録",
-        emoji: "➕",
+        url: "",
+        emoji: "📲",
         gradient: "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
+        isBuiltIn: true,
         type: "registry"
       },
-      {
-        id: "builtin_lime",
+      "lime": {
+        id: "lime",
         name: "LIME",
-        emoji: "💬",
-        iconSvg: LIME_BUBBLE_SVG,
+        url: "",
+        customHtmlIcon: LIME_BUBBLE_SVG,
         gradient: "linear-gradient(135deg, #84cc16 0%, #4d7c0f 100%)",
+        isBuiltIn: true,
         type: "lime"
       }
-    ];
+    };
 
-    const PRESET_EMOJIS = ["🚀", "📝", "🎨", "🎮", "📅", "🎵", "📚", "💡", "🛠️", "📷", "🤖", "⚡"];
-    const PRESET_GRADIENTS = [
-      "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
+    const APP_EMOJIS = ["🚀", "📝", "📅", "⏰", "📚", "🎮", "🎵", "🎨", "💡", "🛠️", "📷", "💬", "🧮", "🌐", "⭐", "🔥"];
+    const APP_GRADIENTS = [
       "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
       "linear-gradient(135deg, #10b981 0%, #047857 100%)",
+      "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
       "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
       "linear-gradient(135deg, #ec4899 0%, #be185d 100%)",
-      "linear-gradient(135deg, #06b6d4 0%, #0e7490 100%)"
+      "linear-gradient(135deg, #06b6d4 0%, #0e7490 100%)",
+      "linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)",
+      "linear-gradient(135deg, #64748b 0%, #334155 100%)"
     ];
 
     const TOTAL_SLOTS = 24;
-    const STORAGE_LAYOUT_KEY = "team_portal_layout_v3";
-    const STORAGE_WALLPAPER_KEY = "team_portal_wallpaper_v3";
+    const STORAGE_KEY_LAYOUT = "portal_app_layout_v1";
+    const STORAGE_KEY_WALLPAPER = "portal_app_wallpaper_v1";
 
     let dynamicApps = [];
-    let appLayout = loadLocalLayout();
-    let currentWallpaper = loadLocalWallpaper();
+    let inboxRequests = [];
+    let portalLayout = loadInitialLayout();
+    let wallpaperDataUrl = localStorage.getItem(STORAGE_KEY_WALLPAPER) || null;
     let isEditMode = false;
-    let draggedAppId = null;
-    let totalLimeUnreadCount = 0;
+    let draggedSlotIndex = null;
+    let currentViewerAppId = null;
 
-    let selectedReqEmoji = PRESET_EMOJIS[0];
-    let selectedReqGradient = PRESET_GRADIENTS[0];
+    // アプリ登録フォーム状態
+    let selectedReqEmoji = APP_EMOJIS[0];
+    let selectedReqGradient = APP_GRADIENTS[2];
     let selectedReqIconImage = "";
-    let pendingRequestsList = [];
-    let currentAuthMode = "login";
-    let currentLaunchedApp = null;
+
+    // アプリ編集モーダル状態
+    let editingCustomAppId = null;
+    let selectedEditEmoji = APP_EMOJIS[0];
+    let selectedEditGradient = APP_GRADIENTS[0];
+    let selectedEditIconImage = "";
+
+    // 認証モード状態
+    let authMode = "login";
+
+    // LIME 状態管理
+    let limeChats = [];
+    let activeLimeChatId = null;
+    let activeLimeMessages = [];
+    let limeTotalUnread = 0;
+    let selectedNewGroupMembers = new Map();
+
+    // トリミングモーダル状態
+    let cropTargetType = "avatar"; // "avatar" | "reqIcon" | "editAppIcon"
+    let cropImageObj = null;
+    let cropScale = 1;
+    let cropOffsetX = 0;
+    let cropOffsetY = 0;
+    let isCropDragging = false;
+    let cropDragStartX = 0;
+    let cropDragStartY = 0;
 
     // =========================================================
-    // 2. ローカル保存・正規化・クラウド同期連携
+    // 2. ユーティリティ・時計・トースト通知
     // =========================================================
-    function loadLocalLayout() {
-      try {
-        const raw = localStorage.getItem(STORAGE_LAYOUT_KEY);
-        if (raw) {
-          return sanitizeLayout(JSON.parse(raw));
-        }
-      } catch (e) {
-        console.warn("レイアウト読込エラー:", e);
-      }
-      return sanitizeLayout([]);
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
-    function loadLocalWallpaper() {
-      try {
-        return localStorage.getItem(STORAGE_WALLPAPER_KEY) || null;
-      } catch (e) {
-        return null;
-      }
+    function updateClock() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, "0");
+      const minutes = String(now.getMinutes()).padStart(2, "0");
+      const month = now.getMonth() + 1;
+      const day = now.getDate();
+      const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+      const weekday = weekdays[now.getDay()];
+
+      const timeEl = document.getElementById("clockTime");
+      const dateEl = document.getElementById("clockDate");
+      if (timeEl) timeEl.textContent = `${hours}:${minutes}`;
+      if (dateEl) dateEl.textContent = `${month}月${day}日 (${weekday})`;
     }
 
-    function saveLocalLayout() {
-      try {
-        localStorage.setItem(STORAGE_LAYOUT_KEY, JSON.stringify(appLayout));
-      } catch (e) {
-        console.warn("レイアウト保存エラー:", e);
-      }
+    function formatShortTime(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return "";
+      const h = String(d.getHours()).padStart(2, "0");
+      const m = String(d.getMinutes()).padStart(2, "0");
+      return `${h}:${m}`;
     }
 
-    function saveLocalWallpaper() {
-      try {
-        if (currentWallpaper) {
-          localStorage.setItem(STORAGE_WALLPAPER_KEY, currentWallpaper);
-        } else {
-          localStorage.removeItem(STORAGE_WALLPAPER_KEY);
-        }
-      } catch (e) {
-        console.warn("壁紙保存エラー:", e);
-      }
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById("toastContainer");
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove("opacity-0");
+      el.classList.add("opacity-100");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("opacity-100");
+        el.classList.add("opacity-0");
+      }, 2800);
     }
 
-    // 配置配列の正規化（null要素の除外＆全存在アプリの自動配置）
+    // =========================================================
+    // 3. ホーム画面グリッド配置・クラウド同期
+    // =========================================================
+    function getAllAppsMap() {
+      const map = { ...BUILTIN_APPS };
+      dynamicApps.forEach((app) => {
+        map[app.id] = {
+          ...app,
+          isBuiltIn: false,
+          type: "external"
+        };
+      });
+      return map;
+    }
+
     function sanitizeLayout(rawLayout) {
-      const allApps = getAllAvailableApps();
-      const validIds = new Set(allApps.map((a) => a.id));
+      const allApps = getAllAppsMap();
+      const knownIds = new Set(Object.keys(allApps));
+      const result = new Array(TOTAL_SLOTS).fill(null);
       const placedIds = new Set();
-      const cleaned = [];
 
       if (Array.isArray(rawLayout)) {
-        rawLayout.forEach((entry, idx) => {
-          if (!entry) return;
-          if (typeof entry === "string") {
-            if (validIds.has(entry) && !placedIds.has(entry) && idx < TOTAL_SLOTS) {
-              placedIds.add(entry);
-              cleaned.push({ id: entry, slot: idx });
-            }
-          } else if (typeof entry === "object" && entry.id) {
-            const slotNum = Number(entry.slot);
-            if (validIds.has(entry.id) && !placedIds.has(entry.id) && Number.isInteger(slotNum) && slotNum >= 0 && slotNum < TOTAL_SLOTS) {
-              placedIds.add(entry.id);
-              cleaned.push({ id: entry.id, slot: slotNum });
+        for (let i = 0; i < Math.min(rawLayout.length, TOTAL_SLOTS); i++) {
+          const item = rawLayout[i];
+          const appId = typeof item === "string" ? item : (item && typeof item === "object" ? item.id : null);
+          if (appId && !placedIds.has(appId)) {
+            if (knownIds.has(appId) || dynamicApps.length === 0) {
+              result[i] = appId;
+              placedIds.add(appId);
             }
           }
-        });
+        }
       }
 
-      const occupiedSlots = new Set(cleaned.map((item) => item.slot));
-      allApps.forEach((app) => {
-        if (!placedIds.has(app.id)) {
-          for (let s = 0; s < TOTAL_SLOTS; s++) {
-            if (!occupiedSlots.has(s)) {
-              occupiedSlots.add(s);
-              placedIds.add(app.id);
-              cleaned.push({ id: app.id, slot: s });
-              break;
-            }
+      Object.keys(allApps).forEach((appId) => {
+        if (!placedIds.has(appId)) {
+          const emptyIdx = result.indexOf(null);
+          if (emptyIdx !== -1) {
+            result[emptyIdx] = appId;
+            placedIds.add(appId);
           }
         }
       });
 
-      return cleaned;
+      return result;
     }
 
-    function getAllAvailableApps() {
-      return [...BUILTIN_APPS, ...dynamicApps];
+    function loadInitialLayout() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_LAYOUT);
+        if (saved) {
+          return sanitizeLayout(JSON.parse(saved));
+        }
+      } catch (e) {
+        console.warn("ローカル配置読み込みエラー:", e);
+      }
+      return sanitizeLayout(["grade", "study-island", "lime", "app-registry"]);
     }
 
-    function findAppById(id) {
-      return getAllAvailableApps().find((a) => a.id === id) || null;
-    }
-
-    function persistPortalState() {
-      saveLocalLayout();
-      saveLocalWallpaper();
-      if (window.savePortalStateToCloud) {
+    function persistPortalState(syncCloud = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(portalLayout));
+        if (wallpaperDataUrl) {
+          localStorage.setItem(STORAGE_KEY_WALLPAPER, wallpaperDataUrl);
+        } else {
+          localStorage.removeItem(STORAGE_KEY_WALLPAPER);
+        }
+      } catch (e) {
+        console.warn("ローカル保存エラー:", e);
+      }
+      if (syncCloud && window.savePortalStateToCloud) {
         window.savePortalStateToCloud({
-          layout: appLayout,
-          wallpaper: currentWallpaper
+          layout: portalLayout,
+          wallpaper: wallpaperDataUrl
         });
       }
     }
 
     window.getCurrentPortalState = function () {
       return {
-        layout: appLayout,
-        wallpaper: currentWallpaper
+        layout: portalLayout,
+        wallpaper: wallpaperDataUrl
       };
     };
 
     window.applyCloudState = function (data) {
       if (!data) return;
-      if (data.layout) {
-        appLayout = sanitizeLayout(data.layout);
-        saveLocalLayout();
+      if (Array.isArray(data.layout)) {
+        portalLayout = sanitizeLayout(data.layout);
+        try {
+          localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(portalLayout));
+        } catch (e) {}
       }
       if (data.wallpaper !== undefined) {
-        currentWallpaper = data.wallpaper || null;
-        saveLocalWallpaper();
+        wallpaperDataUrl = data.wallpaper || null;
+        try {
+          if (wallpaperDataUrl) {
+            localStorage.setItem(STORAGE_KEY_WALLPAPER, wallpaperDataUrl);
+          } else {
+            localStorage.removeItem(STORAGE_KEY_WALLPAPER);
+          }
+        } catch (e) {}
         applyWallpaperVisual();
       }
       renderAppGrid();
-      if (window.refreshUserAvatarUI) {
-        window.refreshUserAvatarUI();
-      }
+      refreshUserAvatarUI();
     };
 
     window.onDynamicAppsUpdated = function (apps) {
       dynamicApps = apps || [];
-      appLayout = sanitizeLayout(appLayout);
-      saveLocalLayout();
+      portalLayout = sanitizeLayout(portalLayout);
       renderAppGrid();
-      renderPublishedAppsList();
-      renderMyPublishedAppsList();
-      if (currentLaunchedApp) {
-        const refreshed = findAppById(currentLaunchedApp.id);
-        if (refreshed) {
-          currentLaunchedApp = refreshed;
-          const titleEl = document.getElementById("viewerTitle");
-          const extLink = document.getElementById("viewerExternalLink");
-          if (titleEl) titleEl.textContent = refreshed.name;
-          if (extLink) extLink.href = refreshed.url;
-        }
-      }
+      renderPublishedAppsLists();
     };
 
-    // アプリアイコンの見た目（アップロード画像優先、なければグラデーション＋絵文字/SVG）を描画
-    function renderAppIconVisual(containerEl, appData) {
-      if (!containerEl || !appData) return;
-      containerEl.innerHTML = "";
-      if (appData.iconImage) {
-        containerEl.style.background = "#0f172a";
-        const img = document.createElement("img");
-        img.src = appData.iconImage;
-        img.alt = appData.name || "";
-        img.className = "w-full h-full object-cover";
-        containerEl.appendChild(img);
-      } else {
-        containerEl.style.background = appData.gradient || PRESET_GRADIENTS[0];
-        if (appData.iconSvg) {
-          containerEl.innerHTML = appData.iconSvg;
-        } else {
-          containerEl.textContent = appData.emoji || "🚀";
-        }
-      }
-    }
-
-    function canCurrentUserEditCustomApp(app) {
-      if (!app || !window.currentUserUid) return false;
-      if (String(app.id || "").startsWith("builtin_")) return false;
-      if (window.currentUserRole === "admin") return true;
-      if (app.requesterUid && app.requesterUid === window.currentUserUid) return true;
-      if (app.requesterId && window.currentCustomId && app.requesterId.toLowerCase() === window.currentCustomId.toLowerCase()) return true;
-      return false;
-    }
-
-    // =========================================================
-    // 3. リアルタイム時計表示
-    // =========================================================
-    function updateClock() {
-      const now = new Date();
-      const timeEl = document.getElementById("clockTime");
-      const dateEl = document.getElementById("clockDate");
-      if (timeEl) {
-        const hh = String(now.getHours()).padStart(2, "0");
-        const mm = String(now.getMinutes()).padStart(2, "0");
-        timeEl.textContent = `${hh}:${mm}`;
-      }
-      if (dateEl) {
-        const days = ["日", "月", "火", "水", "木", "金", "土"];
-        const month = now.getMonth() + 1;
-        const date = now.getDate();
-        const dayStr = days[now.getDay()];
-        dateEl.textContent = `${month}月${date}日 (${dayStr})`;
-      }
-    }
-
-    // =========================================================
-    // 4. ホーム画面グリッド描画 & ドラッグ＆ドロップ配置変更
-    // =========================================================
     function renderAppGrid() {
-      const grid = document.getElementById("appGrid");
-      if (!grid) return;
-      grid.innerHTML = "";
+      const gridEl = document.getElementById("appGrid");
+      if (!gridEl) return;
+      const allApps = getAllAppsMap();
+      gridEl.innerHTML = "";
 
-      const slotMap = new Map();
-      appLayout.forEach((item) => {
-        if (item && item.id) {
-          slotMap.set(item.slot, item.id);
-        }
-      });
+      for (let i = 0; i < TOTAL_SLOTS; i++) {
+        const slotDiv = document.createElement("div");
+        slotDiv.className = "grid-slot flex flex-col items-center justify-start min-h-[86px] sm:min-h-[98px] p-1 transition";
+        slotDiv.dataset.slotIndex = String(i);
 
-      for (let slotIndex = 0; slotIndex < TOTAL_SLOTS; slotIndex++) {
-        const slotEl = document.createElement("div");
-        slotEl.className = "grid-slot flex flex-col items-center justify-start min-h-[88px] sm:min-h-[100px] p-1 transition-colors";
-        slotEl.dataset.slot = String(slotIndex);
-
-        slotEl.addEventListener("dragover", (e) => {
+        slotDiv.addEventListener("dragover", (e) => {
           if (!isEditMode) return;
           e.preventDefault();
-          slotEl.classList.add("drag-over");
+          slotDiv.classList.add("drag-over");
         });
-
-        slotEl.addEventListener("dragleave", () => {
-          slotEl.classList.remove("drag-over");
+        slotDiv.addEventListener("dragleave", () => {
+          slotDiv.classList.remove("drag-over");
         });
-
-        slotEl.addEventListener("drop", (e) => {
+        slotDiv.addEventListener("drop", (e) => {
           e.preventDefault();
-          slotEl.classList.remove("drag-over");
-          if (!isEditMode || !draggedAppId) return;
-          moveAppToSlot(draggedAppId, slotIndex);
-          draggedAppId = null;
+          slotDiv.classList.remove("drag-over");
+          if (!isEditMode || draggedSlotIndex === null || draggedSlotIndex === i) return;
+          swapSlots(draggedSlotIndex, i);
+          draggedSlotIndex = null;
         });
 
-        const appId = slotMap.get(slotIndex);
-        const app = appId ? findAppById(appId) : null;
+        const appId = portalLayout[i];
+        const app = appId ? allApps[appId] : null;
 
         if (app) {
           const tile = document.createElement("div");
-          tile.className = "app-tile flex flex-col items-center w-full max-w-[76px] cursor-pointer";
+          tile.className = "app-tile relative flex flex-col items-center w-full max-w-[76px] cursor-pointer";
           tile.draggable = isEditMode;
-          tile.dataset.appId = app.id;
 
           tile.addEventListener("dragstart", (e) => {
             if (!isEditMode) {
               e.preventDefault();
               return;
             }
-            draggedAppId = app.id;
+            draggedSlotIndex = i;
             tile.classList.add("dragging");
             if (e.dataTransfer) {
               e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", app.id);
+              e.dataTransfer.setData("text/plain", String(i));
             }
           });
-
           tile.addEventListener("dragend", () => {
             tile.classList.remove("dragging");
-            draggedAppId = null;
+            draggedSlotIndex = null;
             document.querySelectorAll(".grid-slot.drag-over").forEach((el) => el.classList.remove("drag-over"));
           });
 
-          // タッチデバイスでのドラッグ移動サポート
-          setupTouchDragForTile(tile, app.id);
+          // タッチ操作でのドラッグ並べ替え（編集モード時）
+          let touchStartSlot = null;
+          tile.addEventListener("touchstart", () => {
+            if (isEditMode) {
+              touchStartSlot = i;
+              tile.classList.add("dragging");
+            }
+          }, { passive: true });
+          tile.addEventListener("touchmove", (e) => {
+            if (!isEditMode || touchStartSlot === null) return;
+            const touch = e.touches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            const targetSlot = target ? target.closest(".grid-slot") : null;
+            document.querySelectorAll(".grid-slot.drag-over").forEach((el) => el.classList.remove("drag-over"));
+            if (targetSlot) {
+              targetSlot.classList.add("drag-over");
+            }
+          }, { passive: true });
+          tile.addEventListener("touchend", (e) => {
+            if (!isEditMode || touchStartSlot === null) return;
+            tile.classList.remove("dragging");
+            document.querySelectorAll(".grid-slot.drag-over").forEach((el) => el.classList.remove("drag-over"));
+            const touch = e.changedTouches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            const targetSlot = target ? target.closest(".grid-slot") : null;
+            if (targetSlot) {
+              const toIdx = Number(targetSlot.dataset.slotIndex);
+              if (!Number.isNaN(toIdx) && toIdx !== touchStartSlot) {
+                swapSlots(touchStartSlot, toIdx);
+              }
+            }
+            touchStartSlot = null;
+          });
 
-          tile.addEventListener("click", (e) => {
-            e.stopPropagation();
+          tile.addEventListener("click", () => {
             if (isEditMode) return;
-            launchApp(app);
+            launchPortalApp(app);
           });
 
           const iconBox = document.createElement("div");
-          iconBox.className = "app-icon-box relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center text-2xl sm:text-3xl text-white";
-
-          const iconInner = document.createElement("div");
-          iconInner.className = "w-full h-full rounded-[18px] overflow-hidden flex items-center justify-center";
-          renderAppIconVisual(iconInner, app);
-          iconBox.appendChild(iconInner);
-
-          // LIMEアイコンの右上に未読メッセージ数の合計を赤いバッジで表示
-          if (app.id === "builtin_lime" && totalLimeUnreadCount > 0) {
-            const badge = document.createElement("span");
-            badge.className = "absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center shadow-md ring-2 ring-slate-950 leading-none pointer-events-none";
-            badge.textContent = totalLimeUnreadCount > 99 ? "99+" : String(totalLimeUnreadCount);
-            iconBox.appendChild(badge);
+          iconBox.className = "app-icon-box relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center text-2xl sm:text-3xl overflow-hidden";
+          if (app.iconImage) {
+            iconBox.style.background = "#1e293b";
+            iconBox.innerHTML = `<img src="${escapeHtml(app.iconImage)}" alt="${escapeHtml(app.name)}" class="w-full h-full object-cover" />`;
+          } else if (app.customHtmlIcon) {
+            iconBox.style.background = app.gradient || "linear-gradient(135deg, #84cc16 0%, #4d7c0f 100%)";
+            iconBox.innerHTML = app.customHtmlIcon;
+          } else {
+            iconBox.style.background = app.gradient || "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)";
+            iconBox.textContent = app.emoji || "🚀";
           }
 
-          // アプリ登録アイコンの右上に承認待ちリクエスト数の赤いバッジを表示（管理者のみ）
-          if (app.id === "builtin_registry" && window.currentUserRole === "admin" && pendingRequestsList.length > 0) {
-            const regBadge = document.createElement("span");
-            regBadge.className = "absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center shadow-md ring-2 ring-slate-950 leading-none pointer-events-none";
-            regBadge.textContent = pendingRequestsList.length > 99 ? "99+" : String(pendingRequestsList.length);
-            iconBox.appendChild(regBadge);
+          // 通知バッジ（LIME未読数 / 管理者向けアプリ登録受信ボックス件数）
+          let badgeCount = 0;
+          if (app.id === "lime" && limeTotalUnread > 0) {
+            badgeCount = limeTotalUnread;
+          } else if (app.id === "app-registry" && window.currentUserRole === "admin" && inboxRequests.length > 0) {
+            badgeCount = inboxRequests.length;
+          }
+
+          if (badgeCount > 0) {
+            const badge = document.createElement("span");
+            badge.className = "absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-extrabold flex items-center justify-center shadow-md ring-2 ring-slate-950 z-10";
+            badge.textContent = badgeCount > 99 ? "99+" : String(badgeCount);
+            tile.appendChild(badge);
           }
 
           const label = document.createElement("span");
@@ -2381,188 +2404,120 @@
 
           tile.appendChild(iconBox);
           tile.appendChild(label);
-          slotEl.appendChild(tile);
+          slotDiv.appendChild(tile);
         }
 
-        grid.appendChild(slotEl);
+        gridEl.appendChild(slotDiv);
       }
     }
 
-    function setupTouchDragForTile(tile, appId) {
-      let touchDragging = false;
-      tile.addEventListener("touchstart", () => {
-        if (!isEditMode) return;
-        touchDragging = true;
-        draggedAppId = appId;
-        tile.classList.add("dragging");
-      }, { passive: true });
-
-      tile.addEventListener("touchmove", (e) => {
-        if (!isEditMode || !touchDragging) return;
-        const touch = e.touches[0];
-        if (!touch) return;
-        document.querySelectorAll(".grid-slot.drag-over").forEach((el) => el.classList.remove("drag-over"));
-        const target = document.elementFromPoint(touch.clientX, touch.clientY);
-        const slotEl = target ? target.closest(".grid-slot") : null;
-        if (slotEl) {
-          slotEl.classList.add("drag-over");
-        }
-      }, { passive: true });
-
-      tile.addEventListener("touchend", (e) => {
-        if (!touchDragging) return;
-        touchDragging = false;
-        tile.classList.remove("dragging");
-        document.querySelectorAll(".grid-slot.drag-over").forEach((el) => el.classList.remove("drag-over"));
-        const touch = e.changedTouches[0];
-        if (touch && isEditMode) {
-          const target = document.elementFromPoint(touch.clientX, touch.clientY);
-          const slotEl = target ? target.closest(".grid-slot") : null;
-          if (slotEl && slotEl.dataset.slot !== undefined) {
-            moveAppToSlot(appId, Number(slotEl.dataset.slot));
-          }
-        }
-        draggedAppId = null;
-      });
-    }
-
-    function moveAppToSlot(appId, targetSlot) {
-      const currentEntry = appLayout.find((item) => item.id === appId);
-      if (!currentEntry || currentEntry.slot === targetSlot) return;
-
-      const oldSlot = currentEntry.slot;
-      const occupantEntry = appLayout.find((item) => item.slot === targetSlot);
-
-      currentEntry.slot = targetSlot;
-      if (occupantEntry) {
-        occupantEntry.slot = oldSlot;
-      }
-
+    function swapSlots(fromIdx, toIdx) {
+      const temp = portalLayout[fromIdx];
+      portalLayout[fromIdx] = portalLayout[toIdx];
+      portalLayout[toIdx] = temp;
       renderAppGrid();
-      persistPortalState();
+      persistPortalState(true);
     }
 
     // =========================================================
-    // 5. 1秒長押し編集モード & 壁紙アップロード
+    // 4. 1秒長押し編集モード＆壁紙アップロード
     // =========================================================
-    let longPressTimer = null;
-    let pressStartPos = { x: 0, y: 0 };
-
     function setupLongPressDetection() {
       const viewport = document.getElementById("homeViewport");
       if (!viewport) return;
 
-      const startPress = (x, y, target) => {
+      let pressTimer = null;
+      let startX = 0;
+      let startY = 0;
+
+      const clearPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      viewport.addEventListener("pointerdown", (e) => {
         if (isEditMode) return;
-        if (target && target.closest("button, a, input, label")) return;
-        pressStartPos = { x, y };
-        clearTimeout(longPressTimer);
-        longPressTimer = setTimeout(() => {
+        if (e.target.closest("button") || e.target.closest("label") || e.target.closest("input")) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        clearPress();
+        pressTimer = setTimeout(() => {
           enterEditMode();
         }, 1000);
-      };
-
-      const movePress = (x, y) => {
-        if (!longPressTimer) return;
-        if (Math.hypot(x - pressStartPos.x, y - pressStartPos.y) > 12) {
-          clearTimeout(longPressTimer);
-          longPressTimer = null;
-        }
-      };
-
-      const cancelPress = () => {
-        clearTimeout(longPressTimer);
-        longPressTimer = null;
-      };
-
-      viewport.addEventListener("mousedown", (e) => {
-        if (e.button !== 0) return;
-        startPress(e.clientX, e.clientY, e.target);
       });
-      viewport.addEventListener("mousemove", (e) => movePress(e.clientX, e.clientY));
-      viewport.addEventListener("mouseup", cancelPress);
-      viewport.addEventListener("mouseleave", cancelPress);
 
-      viewport.addEventListener("touchstart", (e) => {
-        if (e.touches.length !== 1) return;
-        const t = e.touches[0];
-        startPress(t.clientX, t.clientY, e.target);
-      }, { passive: true });
-      viewport.addEventListener("touchmove", (e) => {
-        if (e.touches.length !== 1) return;
-        const t = e.touches[0];
-        movePress(t.clientX, t.clientY);
-      }, { passive: true });
-      viewport.addEventListener("touchend", cancelPress);
-      viewport.addEventListener("touchcancel", cancelPress);
-
-      // 編集モード中に空きスペースをクリックしたら終了
-      viewport.addEventListener("click", (e) => {
-        if (!isEditMode) return;
-        if (!e.target.closest(".app-tile")) {
-          exitEditMode();
+      viewport.addEventListener("pointermove", (e) => {
+        if (!pressTimer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) {
+          clearPress();
         }
       });
+
+      viewport.addEventListener("pointerup", clearPress);
+      viewport.addEventListener("pointercancel", clearPress);
     }
 
     function enterEditMode() {
+      if (isEditMode) return;
       isEditMode = true;
-      document.getElementById("homeViewport").classList.add("edit-mode");
-      document.getElementById("normalFooter").classList.add("opacity-0");
+      const viewport = document.getElementById("homeViewport");
       const bar = document.getElementById("editControlBar");
-      bar.classList.remove("hidden-bar");
-      bar.classList.add("visible-bar");
-      updateResetWallpaperButton();
+      const footer = document.getElementById("normalFooter");
+      if (viewport) viewport.classList.add("edit-mode");
+      if (bar) {
+        bar.classList.remove("hidden-bar");
+        bar.classList.add("visible-bar");
+      }
+      if (footer) footer.classList.add("opacity-0");
       renderAppGrid();
       if (navigator.vibrate) {
-        try { navigator.vibrate(25); } catch (e) {}
+        try { navigator.vibrate(30); } catch (e) {}
       }
     }
 
     function exitEditMode() {
+      if (!isEditMode) return;
       isEditMode = false;
-      document.getElementById("homeViewport").classList.remove("edit-mode");
-      document.getElementById("normalFooter").classList.remove("opacity-0");
+      const viewport = document.getElementById("homeViewport");
       const bar = document.getElementById("editControlBar");
-      bar.classList.remove("visible-bar");
-      bar.classList.add("hidden-bar");
+      const footer = document.getElementById("normalFooter");
+      if (viewport) viewport.classList.remove("edit-mode");
+      if (bar) {
+        bar.classList.remove("visible-bar");
+        bar.classList.add("hidden-bar");
+      }
+      if (footer) footer.classList.remove("opacity-0");
       renderAppGrid();
+      showToast("配置を保存しました");
     }
 
     function applyWallpaperVisual() {
       const viewport = document.getElementById("homeViewport");
+      const resetBtn = document.getElementById("resetWallpaperBtn");
       if (!viewport) return;
-      if (currentWallpaper) {
+
+      if (wallpaperDataUrl) {
         viewport.classList.remove("default-wallpaper");
-        viewport.style.backgroundImage = `url("${currentWallpaper}")`;
+        viewport.style.backgroundImage = `url("${wallpaperDataUrl}")`;
+        if (resetBtn) resetBtn.classList.remove("hidden");
       } else {
         viewport.style.backgroundImage = "";
         viewport.classList.add("default-wallpaper");
-      }
-      updateResetWallpaperButton();
-    }
-
-    function updateResetWallpaperButton() {
-      const btn = document.getElementById("resetWallpaperBtn");
-      if (!btn) return;
-      if (currentWallpaper) {
-        btn.classList.remove("hidden");
-      } else {
-        btn.classList.add("hidden");
+        if (resetBtn) resetBtn.classList.add("hidden");
       }
     }
 
     function handleWallpaperUpload(event) {
       const file = event.target.files && event.target.files[0];
-      event.target.value = "";
       if (!file) return;
 
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          // Firestoreの1MB制限とスマホメモリを考慮して長辺1440px以下に最適化
-          const maxDim = 1440;
+          const maxDim = 1600;
           let w = img.width;
           let h = img.height;
           if (w > maxDim || h > maxDim) {
@@ -2579,48 +2534,55 @@
           canvas.height = h;
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, w, h);
-
-          currentWallpaper = canvas.toDataURL("image/jpeg", 0.82);
+          wallpaperDataUrl = canvas.toDataURL("image/jpeg", 0.8);
           applyWallpaperVisual();
-          persistPortalState();
-          showToast("壁紙を設定しました");
+          persistPortalState(true);
+          showToast("壁紙を更新しました");
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
+      event.target.value = "";
     }
 
     function resetWallpaper() {
-      currentWallpaper = null;
+      wallpaperDataUrl = null;
       applyWallpaperVisual();
-      persistPortalState();
+      persistPortalState(true);
       showToast("初期壁紙に戻しました");
     }
 
     // =========================================================
-    // 6. アプリ起動・内蔵ビューア制御
+    // 5. アプリ起動・外部アプリビューア
     // =========================================================
-    function launchApp(app) {
+    function launchPortalApp(app) {
       if (!app) return;
       if (app.type === "registry") {
         openRegistryApp();
-        return;
-      }
-      if (app.type === "lime") {
+      } else if (app.type === "lime") {
         openLimeApp();
-        return;
+      } else {
+        openExternalApp(app);
       }
+    }
 
-      currentLaunchedApp = app;
+    function openExternalApp(app) {
+      currentViewerAppId = app.id;
       const viewer = document.getElementById("appViewer");
-      const frame = document.getElementById("appFrame");
       const titleEl = document.getElementById("viewerTitle");
       const extLink = document.getElementById("viewerExternalLink");
       const loader = document.getElementById("iframeLoader");
+      const frame = document.getElementById("appFrame");
       const editBtn = document.getElementById("viewerEditAppBtn");
 
+      if (titleEl) titleEl.textContent = app.name;
+      if (extLink) extLink.href = app.url || "#";
+
+      const canEdit = !app.isBuiltIn && window.currentUserUid && (
+        app.requesterUid === window.currentUserUid || window.currentUserRole === "admin"
+      );
       if (editBtn) {
-        if (canCurrentUserEditCustomApp(app)) {
+        if (canEdit) {
           editBtn.classList.remove("hidden");
           editBtn.classList.add("flex");
         } else {
@@ -2629,133 +2591,127 @@
         }
       }
 
-      titleEl.textContent = app.name;
-      extLink.href = app.url;
-      loader.style.opacity = "1";
-      frame.onload = () => {
-        loader.style.opacity = "0";
-      };
-      frame.src = app.url;
+      if (loader) loader.classList.remove("opacity-0");
+      if (frame) {
+        frame.onload = () => {
+          if (loader) loader.classList.add("opacity-0");
+        };
+        frame.src = app.url || "about:blank";
+      }
 
-      viewer.classList.remove("closed");
-      viewer.classList.add("open");
-    }
-
-    function openCurrentViewerAppEditor() {
-      if (currentLaunchedApp && canCurrentUserEditCustomApp(currentLaunchedApp)) {
-        openEditCustomAppModal(currentLaunchedApp);
+      if (viewer) {
+        viewer.classList.remove("closed");
+        viewer.classList.add("open");
       }
     }
 
     function closeApp() {
-      currentLaunchedApp = null;
       const viewer = document.getElementById("appViewer");
       const frame = document.getElementById("appFrame");
-      viewer.classList.remove("open");
-      viewer.classList.add("closed");
+      if (viewer) {
+        viewer.classList.remove("open");
+        viewer.classList.add("closed");
+      }
+      currentViewerAppId = null;
       setTimeout(() => {
-        frame.src = "about:blank";
-      }, 320);
+        if (frame) frame.src = "about:blank";
+      }, 300);
     }
 
     function reloadApp() {
       const frame = document.getElementById("appFrame");
       const loader = document.getElementById("iframeLoader");
       if (frame && frame.src && frame.src !== "about:blank") {
-        loader.style.opacity = "1";
+        if (loader) loader.classList.remove("opacity-0");
         frame.src = frame.src;
       }
     }
 
-    // =========================================================
-    // 7. 「アプリ登録アプリ」制御（リクエスト送信 & 管理者受信ボックス）
-    // =========================================================
-    function initRegistryPickers() {
-      const emojiWrap = document.getElementById("emojiPicker");
-      const colorWrap = document.getElementById("colorPicker");
-      if (emojiWrap) {
-        emojiWrap.innerHTML = "";
-        PRESET_EMOJIS.forEach((em) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.textContent = em;
-          btn.className = `w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition cursor-pointer ${
-            em === selectedReqEmoji ? "bg-slate-700 border-blue-500 scale-105" : "bg-slate-800 border-slate-700 hover:bg-slate-700"
-          }`;
-          btn.onclick = () => {
-            selectedReqEmoji = em;
-            initRegistryPickers();
-            updateReqPreview();
-          };
-          emojiWrap.appendChild(btn);
-        });
-      }
-
-      if (colorWrap) {
-        colorWrap.innerHTML = "";
-        PRESET_GRADIENTS.forEach((grad) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.style.background = grad;
-          btn.className = `w-8 h-8 rounded-full transition cursor-pointer ${
-            grad === selectedReqGradient ? "ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110" : "opacity-80 hover:opacity-100"
-          }`;
-          btn.onclick = () => {
-            selectedReqGradient = grad;
-            initRegistryPickers();
-            updateReqPreview();
-          };
-          colorWrap.appendChild(btn);
-        });
+    function openCurrentViewerAppEditor() {
+      if (currentViewerAppId) {
+        openEditCustomAppModal(currentViewerAppId);
       }
     }
 
+    // =========================================================
+    // 6. アプリ登録アプリ（リクエスト・受信ボックス・編集）
+    // =========================================================
+    function initReqPickers() {
+      const emojiBox = document.getElementById("emojiPicker");
+      const colorBox = document.getElementById("colorPicker");
+
+      if (emojiBox && emojiBox.children.length === 0) {
+        APP_EMOJIS.forEach((emoji) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = emoji;
+          btn.className = "w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-base flex items-center justify-center transition cursor-pointer";
+          btn.onclick = () => {
+            selectedReqEmoji = emoji;
+            updateReqPreview();
+          };
+          emojiBox.appendChild(btn);
+        });
+      }
+
+      if (colorBox && colorBox.children.length === 0) {
+        APP_GRADIENTS.forEach((grad) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-7 h-7 rounded-full border-2 border-white/25 hover:scale-110 transition cursor-pointer";
+          btn.style.background = grad;
+          btn.onclick = () => {
+            selectedReqGradient = grad;
+            updateReqPreview();
+          };
+          colorBox.appendChild(btn);
+        });
+      }
+      updateReqPreview();
+    }
+
     function updateReqPreview() {
-      const nameVal = document.getElementById("reqAppName").value.trim() || "新しいアプリ";
-      const descVal = document.getElementById("reqAppDesc").value.trim() || "ここにアプリの概要が表示されます";
-      const iconEl = document.getElementById("reqPreviewIcon");
+      const nameVal = (document.getElementById("reqAppName")?.value || "").trim();
+      const descVal = (document.getElementById("reqAppDesc")?.value || "").trim();
+      const previewIcon = document.getElementById("reqPreviewIcon");
+      const previewName = document.getElementById("reqPreviewName");
+      const previewDesc = document.getElementById("reqPreviewDesc");
       const clearBtn = document.getElementById("reqClearIconImgBtn");
-      const emojiColorSec = document.getElementById("reqEmojiColorSection");
+      const emojiColorSection = document.getElementById("reqEmojiColorSection");
 
-      document.getElementById("reqPreviewName").textContent = nameVal;
-      document.getElementById("reqPreviewDesc").textContent = descVal;
+      if (previewName) previewName.textContent = nameVal || "新しいアプリ";
+      if (previewDesc) previewDesc.textContent = descVal || "ここにアプリの概要が表示されます";
 
-      renderAppIconVisual(iconEl, {
-        name: nameVal,
-        emoji: selectedReqEmoji,
-        gradient: selectedReqGradient,
-        iconImage: selectedReqIconImage
-      });
-
-      if (selectedReqIconImage) {
-        clearBtn.classList.remove("hidden");
-        emojiColorSec.classList.add("opacity-45", "pointer-events-none");
-      } else {
-        clearBtn.classList.add("hidden");
-        emojiColorSec.classList.remove("opacity-45", "pointer-events-none");
+      if (previewIcon) {
+        if (selectedReqIconImage) {
+          previewIcon.style.background = "#1e293b";
+          previewIcon.innerHTML = `<img src="${escapeHtml(selectedReqIconImage)}" alt="" class="w-full h-full object-cover" />`;
+          if (clearBtn) clearBtn.classList.remove("hidden");
+          if (emojiColorSection) emojiColorSection.classList.add("opacity-40");
+        } else {
+          previewIcon.style.background = selectedReqGradient;
+          previewIcon.textContent = selectedReqEmoji;
+          if (clearBtn) clearBtn.classList.add("hidden");
+          if (emojiColorSection) emojiColorSection.classList.remove("opacity-40");
+        }
       }
     }
 
     function triggerReqIconUpload() {
-      document.getElementById("reqIconFileInput").click();
+      const input = document.getElementById("reqIconFileInput");
+      if (input) input.click();
     }
 
     function handleReqIconFileSelected(event) {
       const file = event.target.files && event.target.files[0];
-      event.target.value = "";
       if (!file) return;
-
-      openImageCropper(file, {
+      openImageCropModal(file, {
+        targetType: "reqIcon",
         title: "アプリアイコンをトリミング",
-        desc: "ドラッグで位置調整、スライダーで拡大縮小できます（256×256pxで保存）。",
-        maxOutputSize: 256,
-        roundGuide: false,
-        onConfirm: async (dataUrl) => {
-          selectedReqIconImage = dataUrl;
-          updateReqPreview();
-          showToast("アイコン画像を設定しました");
-        }
+        desc: "アイコンとして表示する正方形の範囲を調整してください（256×256pxで保存）。",
+        isCircle: false
       });
+      event.target.value = "";
     }
 
     function clearReqIconImage() {
@@ -2764,88 +2720,107 @@
     }
 
     function openRegistryApp() {
+      initReqPickers();
       const viewer = document.getElementById("registryAppViewer");
+      const inboxTabBtn = document.getElementById("tabBtnInbox");
       const loginNotice = document.getElementById("reqLoginNotice");
-      const inboxTab = document.getElementById("tabBtnInbox");
 
-      if (window.currentUserUid) {
-        loginNotice.classList.add("hidden");
-      } else {
-        loginNotice.classList.remove("hidden");
+      if (inboxTabBtn) {
+        if (window.currentUserRole === "admin") {
+          inboxTabBtn.classList.remove("hidden");
+          inboxTabBtn.classList.add("flex");
+        } else {
+          inboxTabBtn.classList.add("hidden");
+          inboxTabBtn.classList.remove("flex");
+        }
       }
 
-      if (window.currentUserRole === "admin") {
-        inboxTab.classList.remove("hidden");
-        inboxTab.classList.add("flex");
-      } else {
-        inboxTab.classList.add("hidden");
-        inboxTab.classList.remove("flex");
-        switchRegistryTab("request");
+      if (loginNotice) {
+        if (window.currentUserUid) {
+          loginNotice.classList.add("hidden");
+        } else {
+          loginNotice.classList.remove("hidden");
+        }
       }
 
-      initRegistryPickers();
-      updateReqPreview();
-      renderPublishedAppsList();
-      renderMyPublishedAppsList();
+      renderPublishedAppsLists();
+      switchRegistryTab("request");
 
-      viewer.classList.remove("closed");
-      viewer.classList.add("open");
+      if (viewer) {
+        viewer.classList.remove("closed");
+        viewer.classList.add("open");
+      }
     }
 
     function closeRegistryApp() {
       const viewer = document.getElementById("registryAppViewer");
-      viewer.classList.remove("open");
-      viewer.classList.add("closed");
+      if (viewer) {
+        viewer.classList.remove("open");
+        viewer.classList.add("closed");
+      }
     }
 
     function switchRegistryTab(tab) {
-      const reqPanel = document.getElementById("panelRequest");
-      const inboxPanel = document.getElementById("panelInbox");
-      const reqBtn = document.getElementById("tabBtnRequest");
-      const inboxBtn = document.getElementById("tabBtnInbox");
+      const btnReq = document.getElementById("tabBtnRequest");
+      const btnInbox = document.getElementById("tabBtnInbox");
+      const panelReq = document.getElementById("panelRequest");
+      const panelInbox = document.getElementById("panelInbox");
 
       if (tab === "inbox" && window.currentUserRole === "admin") {
-        reqPanel.classList.add("hidden");
-        inboxPanel.classList.remove("hidden");
-        inboxBtn.className = "flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-blue-500 text-blue-400 transition cursor-pointer";
-        reqBtn.className = "px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer";
+        btnReq?.classList.remove("border-blue-500", "text-blue-400");
+        btnReq?.classList.add("border-transparent", "text-slate-400");
+        btnInbox?.classList.add("border-blue-500", "text-blue-400");
+        btnInbox?.classList.remove("border-transparent", "text-slate-400");
+        panelReq?.classList.add("hidden");
+        panelInbox?.classList.remove("hidden");
       } else {
-        inboxPanel.classList.add("hidden");
-        reqPanel.classList.remove("hidden");
-        reqBtn.className = "px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-blue-500 text-blue-400 transition cursor-pointer";
-        if (window.currentUserRole === "admin") {
-          inboxBtn.className = "flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer";
-        }
+        btnInbox?.classList.remove("border-blue-500", "text-blue-400");
+        btnInbox?.classList.add("border-transparent", "text-slate-400");
+        btnReq?.classList.add("border-blue-500", "text-blue-400");
+        btnReq?.classList.remove("border-transparent", "text-slate-400");
+        panelInbox?.classList.add("hidden");
+        panelReq?.classList.remove("hidden");
       }
     }
 
     async function handleSubmitAppRequest() {
       const errEl = document.getElementById("reqFormError");
-      const btn = document.getElementById("reqSubmitBtn");
-      errEl.classList.add("hidden");
+      const submitBtn = document.getElementById("reqSubmitBtn");
+      if (errEl) errEl.classList.add("hidden");
 
       if (!window.currentUserUid) {
+        if (errEl) {
+          errEl.textContent = "リクエストを送信するにはログインが必要です。";
+          errEl.classList.remove("hidden");
+        }
         openAuthModal();
         return;
       }
 
-      const name = document.getElementById("reqAppName").value.trim();
-      const url = document.getElementById("reqAppUrl").value.trim();
-      const description = document.getElementById("reqAppDesc").value.trim();
+      const name = (document.getElementById("reqAppName")?.value || "").trim();
+      const url = (document.getElementById("reqAppUrl")?.value || "").trim();
+      const description = (document.getElementById("reqAppDesc")?.value || "").trim();
 
       if (!name || !url || !description) {
-        errEl.textContent = "アプリ名・URL・概要をすべて入力してください。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-      if (!/^https?:\/\/.+/i.test(url)) {
-        errEl.textContent = "URLは http:// または https:// から始まる形式で入力してください。";
-        errEl.classList.remove("hidden");
+        if (errEl) {
+          errEl.textContent = "アプリ名・URL・アプリの概要をすべて入力してください。";
+          errEl.classList.remove("hidden");
+        }
         return;
       }
 
-      btn.disabled = true;
-      btn.textContent = "送信中...";
+      if (!/^https?:\/\/.+/i.test(url)) {
+        if (errEl) {
+          errEl.textContent = "URLは https:// または http:// から始まる形式で入力してください。";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "送信中...";
+      }
 
       try {
         await window.submitAppRequestToCloud({
@@ -2856,1451 +2831,1277 @@
           gradient: selectedReqGradient,
           iconImage: selectedReqIconImage
         });
+
         document.getElementById("reqAppName").value = "";
         document.getElementById("reqAppUrl").value = "";
         document.getElementById("reqAppDesc").value = "";
         selectedReqIconImage = "";
         updateReqPreview();
-        showToast("管理者へリクエストを送信しました！");
+        showToast("管理者へアプリ追加リクエストを送信しました！");
       } catch (err) {
-        errEl.textContent = "送信に失敗しました。時間をおいて再度お試しください。";
-        errEl.classList.remove("hidden");
+        console.error("リクエスト送信エラー:", err);
+        if (errEl) {
+          errEl.textContent = `送信に失敗しました: ${err.message || err}`;
+          errEl.classList.remove("hidden");
+        }
       } finally {
-        btn.disabled = false;
-        btn.textContent = "管理者に追加をリクエストする";
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "管理者に追加をリクエストする";
+        }
       }
     }
 
     window.onInboxRequestsUpdated = function (requests) {
-      pendingRequestsList = requests || [];
+      inboxRequests = requests || [];
       const badge = document.getElementById("inboxBadge");
       const countText = document.getElementById("inboxCountText");
       const listEl = document.getElementById("inboxList");
 
-      // ホーム画面「アプリ登録」アイコンの赤い通知バッジも同期更新
-      renderAppGrid();
-
-      if (countText) countText.textContent = `(${pendingRequestsList.length}件)`;
       if (badge) {
-        if (pendingRequestsList.length > 0) {
-          badge.textContent = String(pendingRequestsList.length);
+        if (inboxRequests.length > 0) {
+          badge.textContent = String(inboxRequests.length);
           badge.classList.remove("hidden");
         } else {
           badge.classList.add("hidden");
         }
       }
+      if (countText) {
+        countText.textContent = `(${inboxRequests.length}件)`;
+      }
+
+      renderAppGrid();
 
       if (!listEl) return;
-      if (pendingRequestsList.length === 0) {
+      if (inboxRequests.length === 0) {
         listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-8 bg-slate-900/50 rounded-2xl border border-slate-800/80">現在、承認待ちのリクエストはありません</p>`;
         return;
       }
 
-      listEl.innerHTML = "";
-      pendingRequestsList.forEach((req) => {
-        const card = document.createElement("div");
-        card.className = "bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3";
+      listEl.innerHTML = inboxRequests.map((req) => {
+        const iconHtml = req.iconImage
+          ? `<img src="${escapeHtml(req.iconImage)}" alt="" class="w-full h-full object-cover" />`
+          : escapeHtml(req.emoji || "🚀");
+        const iconBg = req.iconImage ? "#1e293b" : escapeHtml(req.gradient || APP_GRADIENTS[0]);
 
-        const top = document.createElement("div");
-        top.className = "flex items-start gap-3";
-
-        const icon = document.createElement("div");
-        icon.className = "app-icon-box w-12 h-12 flex items-center justify-center text-2xl shrink-0 overflow-hidden";
-        renderAppIconVisual(icon, req);
-
-        const info = document.createElement("div");
-        info.className = "min-w-0 flex-1";
-        const title = document.createElement("p");
-        title.className = "text-sm font-bold text-white truncate";
-        title.textContent = req.name;
-
-        const sender = document.createElement("p");
-        sender.className = "text-[11px] font-mono text-slate-400";
-        sender.textContent = `送信者: @${req.requesterId || "user"}`;
-
-        const link = document.createElement("a");
-        link.href = req.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "inline-block text-xs text-blue-400 hover:underline truncate max-w-full mt-0.5 font-mono";
-        link.textContent = req.url;
-
-        info.appendChild(title);
-        info.appendChild(sender);
-        info.appendChild(link);
-        top.appendChild(icon);
-        top.appendChild(info);
-
-        const desc = document.createElement("p");
-        desc.className = "text-xs text-slate-300 bg-slate-800/60 rounded-xl p-3 leading-relaxed";
-        desc.textContent = req.description || "概要なし";
-
-        const actions = document.createElement("div");
-        actions.className = "flex gap-2 justify-end pt-1";
-
-        const rejectBtn = document.createElement("button");
-        rejectBtn.type = "button";
-        rejectBtn.className = "bg-slate-800 hover:bg-rose-600/25 hover:text-rose-300 text-slate-300 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition cursor-pointer";
-        rejectBtn.textContent = "却下";
-        rejectBtn.onclick = () => rejectAppRequest(req.id);
-
-        const approveBtn = document.createElement("button");
-        approveBtn.type = "button";
-        approveBtn.className = "bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow transition cursor-pointer";
-        approveBtn.textContent = "承認してホームに追加";
-        approveBtn.onclick = () => approveAppRequest(req);
-
-        actions.appendChild(rejectBtn);
-        actions.appendChild(approveBtn);
-
-        card.appendChild(top);
-        card.appendChild(desc);
-        card.appendChild(actions);
-        listEl.appendChild(card);
-      });
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 shadow-lg">
+            <div class="flex items-start gap-3.5">
+              <div class="app-icon-box w-12 h-12 flex items-center justify-center text-2xl shrink-0 overflow-hidden" style="background: ${iconBg}">
+                ${iconHtml}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-sm font-bold text-white truncate">${escapeHtml(req.name)}</h4>
+                  <span class="text-[11px] font-mono text-slate-400 shrink-0">@${escapeHtml(req.requesterId || "user")}</span>
+                </div>
+                <a href="${escapeHtml(req.url)}" target="_blank" rel="noopener noreferrer" class="block text-xs font-mono text-blue-400 hover:underline truncate mt-0.5">
+                  ${escapeHtml(req.url)}
+                </a>
+                <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(req.description || "")}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+              <button
+                type="button"
+                onclick="handleRejectRequest('${escapeHtml(req.id)}')"
+                class="bg-slate-800 hover:bg-rose-600/20 text-rose-300 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition cursor-pointer"
+              >
+                却下
+              </button>
+              <button
+                type="button"
+                onclick="handleApproveRequest('${escapeHtml(req.id)}')"
+                class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-xl shadow transition cursor-pointer"
+              >
+                承認してホームに追加
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
     };
 
-    async function approveAppRequest(req) {
+    async function handleApproveRequest(reqId) {
+      const req = inboxRequests.find((r) => r.id === reqId);
+      if (!req) return;
       try {
-        await window.approveAppRequestInCloud(req);
+        const newAppId = await window.approveAppRequestInCloud(req);
+        if (newAppId && !portalLayout.includes(newAppId)) {
+          const emptyIdx = portalLayout.indexOf(null);
+          if (emptyIdx !== -1) {
+            portalLayout[emptyIdx] = newAppId;
+            persistPortalState(true);
+          }
+        }
         showToast(`「${req.name}」を承認しホームに追加しました！`);
       } catch (err) {
+        console.error("承認エラー:", err);
         showToast("承認処理に失敗しました");
       }
     }
 
-    async function rejectAppRequest(reqId) {
+    async function handleRejectRequest(reqId) {
       try {
         await window.rejectAppRequestInCloud(reqId);
         showToast("リクエストを却下しました");
       } catch (err) {
+        console.error("却下エラー:", err);
         showToast("却下処理に失敗しました");
       }
     }
 
-    function renderPublishedAppsList() {
-      const listEl = document.getElementById("publishedAppsList");
-      if (!listEl) return;
-
-      if (dynamicApps.length === 0) {
-        listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 bg-slate-900/40 rounded-2xl border border-slate-800/60">まだ追加されたアプリはありません</p>`;
-        return;
+    function renderPublishedAppsLists() {
+      // 管理者向け：全公開済みカスタムアプリ一覧
+      const adminListEl = document.getElementById("publishedAppsList");
+      if (adminListEl) {
+        if (dynamicApps.length === 0) {
+          adminListEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 bg-slate-900/40 rounded-2xl border border-slate-800/60">まだ追加されたアプリはありません</p>`;
+        } else {
+          adminListEl.innerHTML = dynamicApps.map((app) => {
+            const iconHtml = app.iconImage
+              ? `<img src="${escapeHtml(app.iconImage)}" alt="" class="w-full h-full object-cover" />`
+              : escapeHtml(app.emoji || "🚀");
+            const iconBg = app.iconImage ? "#1e293b" : escapeHtml(app.gradient || APP_GRADIENTS[0]);
+            return `
+              <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="app-icon-box w-10 h-10 flex items-center justify-center text-xl shrink-0 overflow-hidden" style="background: ${iconBg}">
+                    ${iconHtml}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(app.name)}</p>
+                    <p class="text-[11px] font-mono text-slate-400 truncate">作成: @${escapeHtml(app.requesterId || "user")}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onclick="openEditCustomAppModal('${escapeHtml(app.id)}')"
+                    class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-700 transition cursor-pointer"
+                  >
+                    編集
+                  </button>
+                  <button
+                    type="button"
+                    onclick="handleDeletePublishedApp('${escapeHtml(app.id)}')"
+                    class="bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-semibold px-3 py-1.5 rounded-xl border border-rose-500/30 transition cursor-pointer"
+                  >
+                    削除
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
       }
 
-      listEl.innerHTML = "";
-      dynamicApps.forEach((app) => {
-        const row = document.createElement("div");
-        row.className = "flex items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-2xl p-3";
-
-        const left = document.createElement("div");
-        left.className = "flex items-center gap-3 min-w-0";
-
-        const icon = document.createElement("div");
-        icon.className = "w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 overflow-hidden";
-        renderAppIconVisual(icon, app);
-
-        const meta = document.createElement("div");
-        meta.className = "min-w-0";
-        const nameEl = document.createElement("p");
-        nameEl.className = "text-xs sm:text-sm font-bold text-white truncate";
-        nameEl.textContent = app.name;
-        const ownerEl = document.createElement("p");
-        ownerEl.className = "text-[11px] font-mono text-slate-400 truncate";
-        ownerEl.textContent = `作成者: @${app.requesterId || "不明"} ・ ${app.url}`;
-
-        meta.appendChild(nameEl);
-        meta.appendChild(ownerEl);
-        left.appendChild(icon);
-        left.appendChild(meta);
-        row.appendChild(left);
-
-        if (window.currentUserRole === "admin") {
-          const btnGroup = document.createElement("div");
-          btnGroup.className = "flex items-center gap-1.5 shrink-0";
-
-          const editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "text-xs text-blue-300 hover:bg-blue-500/15 px-3 py-1.5 rounded-xl border border-blue-500/30 transition cursor-pointer";
-          editBtn.textContent = "編集";
-          editBtn.onclick = () => openEditCustomAppModal(app);
-
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "text-xs text-rose-400 hover:bg-rose-500/15 px-3 py-1.5 rounded-xl border border-rose-500/30 transition cursor-pointer";
-          delBtn.textContent = "削除";
-          delBtn.onclick = () => deletePublishedApp(app.id, app.name);
-
-          btnGroup.appendChild(editBtn);
-          btnGroup.appendChild(delBtn);
-          row.appendChild(btnGroup);
+      // リクエスト主向け：自分が作成したアプリ一覧
+      const mySection = document.getElementById("myPublishedAppsSection");
+      const myCount = document.getElementById("myPublishedAppsCount");
+      const myList = document.getElementById("myPublishedAppsList");
+      if (mySection && myList) {
+        const mine = window.currentUserUid
+          ? dynamicApps.filter((a) => a.requesterUid === window.currentUserUid)
+          : [];
+        if (mine.length === 0) {
+          mySection.classList.add("hidden");
+        } else {
+          mySection.classList.remove("hidden");
+          if (myCount) myCount.textContent = `(${mine.length}個)`;
+          myList.innerHTML = mine.map((app) => {
+            const iconHtml = app.iconImage
+              ? `<img src="${escapeHtml(app.iconImage)}" alt="" class="w-full h-full object-cover" />`
+              : escapeHtml(app.emoji || "🚀");
+            const iconBg = app.iconImage ? "#1e293b" : escapeHtml(app.gradient || APP_GRADIENTS[0]);
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="app-icon-box w-10 h-10 flex items-center justify-center text-xl shrink-0 overflow-hidden" style="background: ${iconBg}">
+                    ${iconHtml}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(app.name)}</p>
+                    <p class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(app.url)}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onclick="openEditCustomAppModal('${escapeHtml(app.id)}')"
+                  class="shrink-0 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  編集
+                </button>
+              </div>
+            `;
+          }).join("");
         }
-
-        listEl.appendChild(row);
-      });
+      }
     }
 
-    async function deletePublishedApp(appId, appName) {
+    async function handleDeletePublishedApp(appId) {
       try {
         await window.deletePublishedAppInCloud(appId);
-        showToast(`「${appName}」を削除しました`);
+        portalLayout = portalLayout.map((id) => (id === appId ? null : id));
+        persistPortalState(true);
+        renderAppGrid();
+        showToast("アプリを削除しました");
       } catch (err) {
-        showToast("削除に失敗しました");
+        console.error("削除エラー:", err);
+        showToast("アプリの削除に失敗しました");
       }
     }
 
-    // リクエスト主本人が作成した公開済みアプリ一覧を描画
-    function renderMyPublishedAppsList() {
-      const section = document.getElementById("myPublishedAppsSection");
-      const listEl = document.getElementById("myPublishedAppsList");
-      const countEl = document.getElementById("myPublishedAppsCount");
-      if (!section || !listEl) return;
+    function openEditCustomAppModal(appId) {
+      const app = dynamicApps.find((a) => a.id === appId);
+      if (!app) return;
 
-      if (!window.currentUserUid) {
-        section.classList.add("hidden");
-        return;
+      editingCustomAppId = app.id;
+      selectedEditEmoji = app.emoji || APP_EMOJIS[0];
+      selectedEditGradient = app.gradient || APP_GRADIENTS[0];
+      selectedEditIconImage = app.iconImage || "";
+
+      const nameInput = document.getElementById("editAppNameInput");
+      const urlInput = document.getElementById("editAppUrlInput");
+      const descInput = document.getElementById("editAppDescInput");
+      const ownerBadge = document.getElementById("editAppOwnerBadge");
+      const errEl = document.getElementById("editAppErrorMsg");
+
+      if (nameInput) nameInput.value = app.name || "";
+      if (urlInput) urlInput.value = app.url || "";
+      if (descInput) descInput.value = app.description || "";
+      if (ownerBadge) ownerBadge.textContent = `作成者: @${app.requesterId || "user"}`;
+      if (errEl) errEl.classList.add("hidden");
+
+      const emojiBox = document.getElementById("editEmojiPicker");
+      const colorBox = document.getElementById("editColorPicker");
+      if (emojiBox && emojiBox.children.length === 0) {
+        APP_EMOJIS.forEach((emoji) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = emoji;
+          btn.className = "w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm flex items-center justify-center transition cursor-pointer";
+          btn.onclick = () => {
+            selectedEditEmoji = emoji;
+            updateEditAppPreview();
+          };
+          emojiBox.appendChild(btn);
+        });
+      }
+      if (colorBox && colorBox.children.length === 0) {
+        APP_GRADIENTS.forEach((grad) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-6 h-6 rounded-full border-2 border-white/25 hover:scale-110 transition cursor-pointer";
+          btn.style.background = grad;
+          btn.onclick = () => {
+            selectedEditGradient = grad;
+            updateEditAppPreview();
+          };
+          colorBox.appendChild(btn);
+        });
       }
 
-      const myApps = dynamicApps.filter((app) => {
-        if (app.requesterUid && app.requesterUid === window.currentUserUid) return true;
-        if (app.requesterId && window.currentCustomId && app.requesterId.toLowerCase() === window.currentCustomId.toLowerCase()) return true;
-        return false;
-      });
-
-      if (myApps.length === 0) {
-        section.classList.add("hidden");
-        return;
-      }
-
-      section.classList.remove("hidden");
-      if (countEl) countEl.textContent = `(${myApps.length}個)`;
-      listEl.innerHTML = "";
-
-      myApps.forEach((app) => {
-        const row = document.createElement("div");
-        row.className = "flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5";
-
-        const left = document.createElement("div");
-        left.className = "flex items-center gap-3 min-w-0";
-
-        const icon = document.createElement("div");
-        icon.className = "app-icon-box w-11 h-11 flex items-center justify-center text-xl shrink-0 overflow-hidden";
-        renderAppIconVisual(icon, app);
-
-        const meta = document.createElement("div");
-        meta.className = "min-w-0";
-        const nameEl = document.createElement("p");
-        nameEl.className = "text-xs sm:text-sm font-bold text-white truncate";
-        nameEl.textContent = app.name;
-        const urlEl = document.createElement("p");
-        urlEl.className = "text-[11px] font-mono text-slate-400 truncate";
-        urlEl.textContent = app.url;
-
-        meta.appendChild(nameEl);
-        meta.appendChild(urlEl);
-        left.appendChild(icon);
-        left.appendChild(meta);
-
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "shrink-0 bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 text-xs font-semibold px-3.5 py-2 rounded-xl border border-blue-500/30 transition cursor-pointer";
-        editBtn.textContent = "編集する";
-        editBtn.onclick = () => openEditCustomAppModal(app);
-
-        row.appendChild(left);
-        row.appendChild(editBtn);
-        listEl.appendChild(row);
-      });
-    }
-
-    // カスタムアプリ編集モーダルの制御
-    let editingAppTargetId = null;
-    let editingAppEmoji = PRESET_EMOJIS[0];
-    let editingAppGradient = PRESET_GRADIENTS[0];
-    let editingAppIconImage = "";
-
-    function openEditCustomAppModal(app) {
-      if (!app || !canCurrentUserEditCustomApp(app)) return;
-      editingAppTargetId = app.id;
-      editingAppEmoji = app.emoji || PRESET_EMOJIS[0];
-      editingAppGradient = app.gradient || PRESET_GRADIENTS[0];
-      editingAppIconImage = app.iconImage || "";
-
-      document.getElementById("editAppNameInput").value = app.name || "";
-      document.getElementById("editAppUrlInput").value = app.url || "";
-      document.getElementById("editAppDescInput").value = app.description || "";
-      document.getElementById("editAppOwnerBadge").textContent = `作成者: @${app.requesterId || "user"}`;
-      document.getElementById("editAppErrorMsg").classList.add("hidden");
-
-      initEditAppPickers();
       updateEditAppPreview();
-      document.getElementById("editCustomAppModal").classList.remove("hidden");
+      document.getElementById("editCustomAppModal")?.classList.remove("hidden");
     }
 
     function closeEditCustomAppModal() {
-      document.getElementById("editCustomAppModal").classList.add("hidden");
-      editingAppTargetId = null;
-    }
-
-    function initEditAppPickers() {
-      const emojiWrap = document.getElementById("editEmojiPicker");
-      const colorWrap = document.getElementById("editColorPicker");
-      if (emojiWrap) {
-        emojiWrap.innerHTML = "";
-        PRESET_EMOJIS.forEach((em) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.textContent = em;
-          btn.className = `w-8 h-8 rounded-lg text-base flex items-center justify-center border transition cursor-pointer ${
-            em === editingAppEmoji ? "bg-slate-700 border-blue-500 scale-105" : "bg-slate-800 border-slate-700 hover:bg-slate-700"
-          }`;
-          btn.onclick = () => {
-            editingAppEmoji = em;
-            initEditAppPickers();
-            updateEditAppPreview();
-          };
-          emojiWrap.appendChild(btn);
-        });
-      }
-
-      if (colorWrap) {
-        colorWrap.innerHTML = "";
-        PRESET_GRADIENTS.forEach((grad) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.style.background = grad;
-          btn.className = `w-7 h-7 rounded-full transition cursor-pointer ${
-            grad === editingAppGradient ? "ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110" : "opacity-80 hover:opacity-100"
-          }`;
-          btn.onclick = () => {
-            editingAppGradient = grad;
-            initEditAppPickers();
-            updateEditAppPreview();
-          };
-          colorWrap.appendChild(btn);
-        });
-      }
+      editingCustomAppId = null;
+      document.getElementById("editCustomAppModal")?.classList.add("hidden");
     }
 
     function updateEditAppPreview() {
-      const nameVal = document.getElementById("editAppNameInput").value.trim() || "アプリ名";
-      const iconEl = document.getElementById("editAppPreviewIcon");
+      const nameVal = (document.getElementById("editAppNameInput")?.value || "").trim();
+      const previewIcon = document.getElementById("editAppPreviewIcon");
+      const previewName = document.getElementById("editAppPreviewName");
       const clearBtn = document.getElementById("editAppClearIconImgBtn");
-      const emojiColorSec = document.getElementById("editAppEmojiColorSection");
+      const section = document.getElementById("editAppEmojiColorSection");
 
-      document.getElementById("editAppPreviewName").textContent = nameVal;
-      renderAppIconVisual(iconEl, {
-        name: nameVal,
-        emoji: editingAppEmoji,
-        gradient: editingAppGradient,
-        iconImage: editingAppIconImage
-      });
-
-      if (editingAppIconImage) {
-        clearBtn.classList.remove("hidden");
-        emojiColorSec.classList.add("opacity-45", "pointer-events-none");
-      } else {
-        clearBtn.classList.add("hidden");
-        emojiColorSec.classList.remove("opacity-45", "pointer-events-none");
+      if (previewName) previewName.textContent = nameVal || "アプリ名";
+      if (previewIcon) {
+        if (selectedEditIconImage) {
+          previewIcon.style.background = "#1e293b";
+          previewIcon.innerHTML = `<img src="${escapeHtml(selectedEditIconImage)}" alt="" class="w-full h-full object-cover" />`;
+          clearBtn?.classList.remove("hidden");
+          section?.classList.add("opacity-40");
+        } else {
+          previewIcon.style.background = selectedEditGradient;
+          previewIcon.textContent = selectedEditEmoji;
+          clearBtn?.classList.add("hidden");
+          section?.classList.remove("opacity-40");
+        }
       }
     }
 
     function triggerEditAppIconUpload() {
-      document.getElementById("editAppIconFileInput").click();
+      document.getElementById("editAppIconFileInput")?.click();
     }
 
     function handleEditAppIconFileSelected(event) {
       const file = event.target.files && event.target.files[0];
-      event.target.value = "";
       if (!file) return;
-
-      openImageCropper(file, {
+      openImageCropModal(file, {
+        targetType: "editAppIcon",
         title: "アプリアイコンをトリミング",
-        desc: "ドラッグで位置調整、スライダーで拡大縮小できます（256×256pxで保存）。",
-        maxOutputSize: 256,
-        roundGuide: false,
-        onConfirm: async (dataUrl) => {
-          editingAppIconImage = dataUrl;
-          updateEditAppPreview();
-          showToast("新しいアイコン画像を設定しました");
-        }
+        desc: "アイコンとして表示する正方形の範囲を調整してください（256×256pxで保存）。",
+        isCircle: false
       });
+      event.target.value = "";
     }
 
     function clearEditAppIconImage() {
-      editingAppIconImage = "";
+      selectedEditIconImage = "";
       updateEditAppPreview();
     }
 
     async function handleSaveEditedApp() {
+      if (!editingCustomAppId) return;
       const errEl = document.getElementById("editAppErrorMsg");
-      const btn = document.getElementById("editAppSaveBtn");
-      errEl.classList.add("hidden");
+      const saveBtn = document.getElementById("editAppSaveBtn");
+      if (errEl) errEl.classList.add("hidden");
 
-      if (!editingAppTargetId) return;
-      const name = document.getElementById("editAppNameInput").value.trim();
-      const url = document.getElementById("editAppUrlInput").value.trim();
-      const description = document.getElementById("editAppDescInput").value.trim();
+      const name = (document.getElementById("editAppNameInput")?.value || "").trim();
+      const url = (document.getElementById("editAppUrlInput")?.value || "").trim();
+      const description = (document.getElementById("editAppDescInput")?.value || "").trim();
 
       if (!name || !url) {
-        errEl.textContent = "アプリ名とURLを入力してください。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-      if (!/^https?:\/\/.+/i.test(url)) {
-        errEl.textContent = "URLは http:// または https:// から始まる形式で入力してください。";
-        errEl.classList.remove("hidden");
+        if (errEl) {
+          errEl.textContent = "アプリ名とURLは必須です。";
+          errEl.classList.remove("hidden");
+        }
         return;
       }
 
-      btn.disabled = true;
-      btn.textContent = "保存中...";
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "保存中...";
+      }
 
       try {
-        await window.updateCustomAppInCloud(editingAppTargetId, {
+        await window.updateCustomAppInCloud(editingCustomAppId, {
           name,
           url,
           description,
-          emoji: editingAppEmoji,
-          gradient: editingAppGradient,
-          iconImage: editingAppIconImage
+          emoji: selectedEditEmoji,
+          gradient: selectedEditGradient,
+          iconImage: selectedEditIconImage
         });
+
+        if (currentViewerAppId === editingCustomAppId) {
+          const viewerTitle = document.getElementById("viewerTitle");
+          const viewerExtLink = document.getElementById("viewerExternalLink");
+          if (viewerTitle) viewerTitle.textContent = name;
+          if (viewerExtLink) viewerExtLink.href = url;
+        }
+
         closeEditCustomAppModal();
-        showToast(`「${name}」を更新しました！`);
+        showToast("アプリ情報を更新しました");
       } catch (err) {
-        errEl.textContent = "更新に失敗しました。権限または通信状況をご確認ください。";
-        errEl.classList.remove("hidden");
+        console.error("アプリ編集保存エラー:", err);
+        if (errEl) {
+          errEl.textContent = "保存に失敗しました。権限を確認してください。";
+          errEl.classList.remove("hidden");
+        }
       } finally {
-        btn.disabled = false;
-        btn.textContent = "変更を保存";
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "変更を保存";
+        }
       }
     }
 
     // =========================================================
-    // 8. LIME チャットアプリ制御（ホーム / チャット / グループ / 既読 / 通知バッジ）
+    // 7. LIME チャットアプリ
     // =========================================================
-    let limeChatsList = [];
-    let activeLimeChatId = null;
-    let currentLimeNewTalkMode = "chat";
-    let pendingGroupMembers = [];
+    function renderAvatarInner(avatarUrl, fallbackText) {
+      if (avatarUrl) {
+        return `<img src="${escapeHtml(avatarUrl)}" alt="" class="w-full h-full object-cover" />`;
+      }
+      const initial = String(fallbackText || "?").replace(/^@/, "").charAt(0).toUpperCase() || "?";
+      return escapeHtml(initial);
+    }
+
+    function getChatDisplayInfo(chat) {
+      if (!chat) return { name: "トーク", subId: "", avatarUrl: "", isGroup: false };
+      if (chat.type === "group") {
+        const count = Array.isArray(chat.participants) ? chat.participants.length : 0;
+        return {
+          name: `${chat.groupName || "グループ"} (${count})`,
+          subId: `メンバー ${count}人`,
+          avatarUrl: "",
+          isGroup: true
+        };
+      }
+      const profiles = chat.participantProfiles || {};
+      const myUid = window.currentUserUid;
+      const peerUid = (chat.participants || []).find((uid) => uid !== myUid);
+      const peer = (peerUid && profiles[peerUid]) || {};
+      return {
+        name: peer.limeName || peer.customId || "ユーザー",
+        subId: peer.customId ? `@${peer.customId}` : "",
+        avatarUrl: peer.avatarDataUrl || "",
+        isGroup: false
+      };
+    }
+    window.getChatDisplayInfo = getChatDisplayInfo;
+
+    function recalcTotalLimeUnread() {
+      const myUid = window.currentUserUid;
+      if (!myUid) {
+        limeTotalUnread = 0;
+      } else {
+        limeTotalUnread = limeChats.reduce((sum, chat) => {
+          const cnt = (chat.unreadCounts && typeof chat.unreadCounts[myUid] === "number")
+            ? chat.unreadCounts[myUid]
+            : 0;
+          return sum + cnt;
+        }, 0);
+      }
+      renderAppGrid();
+    }
 
     window.updateLimeUnreadBadge = function (count) {
-      totalLimeUnreadCount = typeof count === "number" && count > 0 ? count : 0;
+      limeTotalUnread = Number(count) || 0;
       renderAppGrid();
     };
 
-    function getChatUnreadCountForMe(chat) {
-      if (!chat || !window.currentUserUid || !chat.unreadCounts) return 0;
-      const val = chat.unreadCounts[window.currentUserUid];
-      return typeof val === "number" && val > 0 ? val : 0;
-    }
-
-    function isLimeChatRoomVisible(chatId) {
-      const viewer = document.getElementById("limeAppViewer");
-      const panelChat = document.getElementById("limePanelChat");
-      return Boolean(
-        viewer &&
-        viewer.classList.contains("open") &&
-        panelChat &&
-        !panelChat.classList.contains("hidden") &&
-        activeLimeChatId === chatId
-      );
-    }
-
-    window.isLimeChatRoomVisibleAndFocused = function (chatId) {
-      return !document.hidden && isLimeChatRoomVisible(chatId);
-    };
-
-    function recalcTotalLimeUnread() {
-      let sum = 0;
-      limeChatsList.forEach((chat) => {
-        sum += getChatUnreadCountForMe(chat);
-      });
-      window.updateLimeUnreadBadge(sum);
-    }
-
     function openLimeApp() {
       if (!window.currentUserUid) {
-        showToast("LIMEを利用するにはログインしてください");
+        showToast("LIMEを利用するにはポータルにログインしてください");
         openAuthModal();
         return;
       }
       refreshUserAvatarUI();
-      renderLimeLists();
       updateNotificationPermissionUI();
+      switchLimeTab("home");
       const viewer = document.getElementById("limeAppViewer");
-      viewer.classList.remove("closed");
-      viewer.classList.add("open");
+      if (viewer) {
+        viewer.classList.remove("closed");
+        viewer.classList.add("open");
+      }
     }
+    window.openLimeApp = openLimeApp;
 
     function closeLimeApp() {
       const viewer = document.getElementById("limeAppViewer");
-      if (!viewer) return;
-      viewer.classList.remove("open");
-      viewer.classList.add("closed");
+      if (viewer) {
+        viewer.classList.remove("open");
+        viewer.classList.add("closed");
+      }
+      activeLimeChatId = null;
+      if (window.subscribeLimeMessages) {
+        window.subscribeLimeMessages(null);
+      }
     }
+    window.closeLimeApp = closeLimeApp;
 
     function switchLimeTab(tab) {
-      const homePanel = document.getElementById("limePanelHome");
-      const chatPanel = document.getElementById("limePanelChat");
+      const panelHome = document.getElementById("limePanelHome");
+      const panelChat = document.getElementById("limePanelChat");
       const navHome = document.getElementById("limeNavHome");
       const navChat = document.getElementById("limeNavChat");
 
       if (tab === "chat") {
-        homePanel.classList.add("hidden");
-        chatPanel.classList.remove("hidden");
-        navChat.className = "flex flex-col items-center justify-center py-1.5 rounded-2xl text-lime-600 bg-lime-50 transition cursor-pointer";
-        navHome.className = "flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition cursor-pointer";
-        if (activeLimeChatId && isLimeChatRoomVisible(activeLimeChatId)) {
-          const activeChat = limeChatsList.find((c) => c.id === activeLimeChatId);
-          if (activeChat && getChatUnreadCountForMe(activeChat) > 0) {
-            if (activeChat.unreadCounts && window.currentUserUid) {
-              activeChat.unreadCounts[window.currentUserUid] = 0;
-            }
-            recalcTotalLimeUnread();
-            renderLimeLists();
-            if (window.markLimeChatAsRead) {
-              window.markLimeChatAsRead(activeLimeChatId);
-            }
-          }
-        }
+        panelHome?.classList.add("hidden");
+        panelChat?.classList.remove("hidden");
+        navHome?.classList.remove("text-lime-600", "bg-lime-50");
+        navHome?.classList.add("text-slate-500");
+        navChat?.classList.add("text-lime-600", "bg-lime-50");
+        navChat?.classList.remove("text-slate-500");
       } else {
-        chatPanel.classList.add("hidden");
-        homePanel.classList.remove("hidden");
-        navHome.className = "flex flex-col items-center justify-center py-1.5 rounded-2xl text-lime-600 bg-lime-50 transition cursor-pointer";
-        navChat.className = "flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition cursor-pointer";
+        panelChat?.classList.add("hidden");
+        panelHome?.classList.remove("hidden");
+        navChat?.classList.remove("text-lime-600", "bg-lime-50");
+        navChat?.classList.add("text-slate-500");
+        navHome?.classList.add("text-lime-600", "bg-lime-50");
+        navHome?.classList.remove("text-slate-500");
       }
     }
+    window.switchLimeTab = switchLimeTab;
 
     async function handleSaveLimeName() {
       const input = document.getElementById("limeNameInput");
       const btn = document.getElementById("limeSaveNameBtn");
-      const newName = input.value.trim();
+      const newName = (input?.value || "").trim();
       if (!newName) {
         showToast("表示名を入力してください");
         return;
       }
-      btn.disabled = true;
-      btn.textContent = "保存中";
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "保存中";
+      }
       try {
-        if (window.savePortalStateToCloud) {
-          await window.savePortalStateToCloud({ limeName: newName });
-        }
+        await window.savePortalStateToCloud({ limeName: newName });
         refreshUserAvatarUI();
         showToast("LIMEの表示名を保存しました");
       } catch (err) {
         showToast("表示名の保存に失敗しました");
       } finally {
-        btn.disabled = false;
-        btn.textContent = "保存";
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "保存";
+        }
       }
     }
 
-    function getChatDisplayInfo(chat) {
+    function getDirectFriendsList() {
       const myUid = window.currentUserUid;
-      if (!chat) {
-        return { isGroup: false, name: "トーク", subId: "", avatarUrl: "", fallbackChar: "?", peerUid: null };
-      }
-      if (chat.type === "group") {
-        const count = Array.isArray(chat.participants) ? chat.participants.length : 1;
-        const gName = chat.groupName || "グループ";
-        return {
-          isGroup: true,
-          name: `${gName} (${count})`,
-          subId: `メンバー ${count}人`,
-          avatarUrl: "",
-          fallbackChar: gName,
-          peerUid: null
-        };
+      const friendsMap = new Map();
+      limeChats.forEach((chat) => {
+        if (chat.type === "direct") {
+          const peerUid = (chat.participants || []).find((uid) => uid !== myUid);
+          const prof = peerUid && chat.participantProfiles ? chat.participantProfiles[peerUid] : null;
+          if (prof && prof.uid) {
+            friendsMap.set(prof.uid, { ...prof, chatId: chat.id });
+          }
+        }
+      });
+      return Array.from(friendsMap.values());
+    }
+
+    function renderLimeHomeFriends() {
+      const listEl = document.getElementById("limeHomeFriendsList");
+      const countEl = document.getElementById("limeFriendsCount");
+      if (!listEl) return;
+
+      const friends = getDirectFriendsList();
+      if (countEl) countEl.textContent = `(${friends.length}人)`;
+
+      if (friends.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-10 bg-slate-50 rounded-2xl border border-slate-200/80">まだトーク相手がいません。「チャット」タブからID検索して追加しましょう。</p>`;
+        return;
       }
 
-      const profiles = chat.participantProfiles || {};
-      const peerUid = (chat.participants || []).find((uid) => uid !== myUid) || myUid;
-      const peer = profiles[peerUid] || {};
-      const name = peer.limeName || peer.customId || "ユーザー";
-      const subId = `@${peer.customId || "user"}`;
-      return {
-        isGroup: false,
-        name,
-        subId,
-        avatarUrl: peer.avatarDataUrl || "",
-        fallbackChar: name,
-        peerUid
-      };
+      listEl.innerHTML = friends.map((f) => `
+        <button
+          type="button"
+          onclick="openDirectChatFromHome('${escapeHtml(f.chatId)}')"
+          class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 hover:bg-lime-50/70 border border-slate-200/80 transition text-left cursor-pointer"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-full bg-lime-100 border border-lime-300 overflow-hidden flex items-center justify-center text-sm font-bold text-lime-700 shrink-0">
+              ${renderAvatarInner(f.avatarDataUrl, f.limeName || f.customId)}
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(f.limeName || f.customId)}</p>
+              <p class="text-xs font-mono text-slate-500 truncate">@${escapeHtml(f.customId || "")}</p>
+            </div>
+          </div>
+          <span class="shrink-0 text-xs font-bold text-lime-600 bg-white px-3 py-1.5 rounded-xl border border-lime-200">トーク</span>
+        </button>
+      `).join("");
+    }
+
+    function openDirectChatFromHome(chatId) {
+      switchLimeTab("chat");
+      openLimeChatRoom(chatId);
     }
 
     window.onLimeChatsUpdated = function (chats) {
-      limeChatsList = chats || [];
+      limeChats = chats || [];
       recalcTotalLimeUnread();
-      renderLimeLists();
+      renderLimeHomeFriends();
+      renderLimeChatList();
+
       if (activeLimeChatId) {
-        const activeChat = limeChatsList.find((c) => c.id === activeLimeChatId);
+        const activeChat = limeChats.find((c) => c.id === activeLimeChatId);
         if (activeChat) {
-          updateActiveLimeRoomHeader(getChatDisplayInfo(activeChat));
-          if (lastRenderedLimeChatId === activeLimeChatId) {
-            renderLimeMessagesList(activeLimeChatId, lastRenderedLimeMessages);
-          }
-          if (!document.getElementById("limeGroupSettingsModal").classList.contains("hidden")) {
-            renderLimeGroupSettingsContent(activeChat);
-          }
+          updateActiveChatRoomHeader(activeChat);
+          renderLimeMessagesList(activeLimeChatId, activeLimeMessages);
         }
       }
     };
 
-    function renderLimeLists() {
-      // 1. LIMEホーム画面の友だち一覧（1対1チャット相手）
-      const friendsListEl = document.getElementById("limeHomeFriendsList");
-      const friendsCountEl = document.getElementById("limeFriendsCount");
-      const directChats = limeChatsList.filter((c) => c.type !== "group");
+    function renderLimeChatList() {
+      const listEl = document.getElementById("limeChatList");
+      if (!listEl) return;
 
-      if (friendsCountEl) friendsCountEl.textContent = `(${directChats.length}人)`;
-      if (friendsListEl) {
-        if (directChats.length === 0) {
-          friendsListEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-10 bg-slate-50 rounded-2xl border border-slate-200/80">まだトーク相手がいません。「チャット」タブからID検索して追加しましょう。</p>`;
-        } else {
-          friendsListEl.innerHTML = "";
-          directChats.forEach((chat) => {
-            const info = getChatDisplayInfo(chat);
-            const row = document.createElement("button");
-            row.type = "button";
-            row.className = "w-full flex items-center justify-between gap-3 p-2.5 rounded-2xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition text-left cursor-pointer";
-            row.onclick = () => {
-              switchLimeTab("chat");
-              openLimeChatRoom(chat.id);
-            };
-
-            const left = document.createElement("div");
-            left.className = "flex items-center gap-3 min-w-0";
-            const av = document.createElement("div");
-            av.className = "w-11 h-11 rounded-full bg-lime-100 border border-lime-200 overflow-hidden flex items-center justify-center text-sm font-bold text-lime-700 shrink-0";
-            renderAvatarContent(av, info.avatarUrl, info.fallbackChar);
-
-            const txt = document.createElement("div");
-            txt.className = "min-w-0";
-            const n = document.createElement("p");
-            n.className = "text-sm font-bold text-slate-900 truncate";
-            n.textContent = info.name;
-            const idP = document.createElement("p");
-            idP.className = "text-xs font-mono text-slate-500 truncate";
-            idP.textContent = info.subId;
-
-            txt.appendChild(n);
-            txt.appendChild(idP);
-            left.appendChild(av);
-            left.appendChild(txt);
-
-            const badge = document.createElement("span");
-            badge.className = "shrink-0 text-xs font-semibold text-lime-600 bg-lime-50 px-3 py-1.5 rounded-xl";
-            badge.textContent = "トーク";
-
-            row.appendChild(left);
-            row.appendChild(badge);
-            friendsListEl.appendChild(row);
-          });
-        }
-      }
-
-      // 2. チャット画面左ペインのトーク一覧（個人チャット・グループ区別なく統合表示）
-      const chatListEl = document.getElementById("limeChatList");
-      if (!chatListEl) return;
-
-      if (limeChatsList.length === 0) {
-        chatListEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-10 px-4">トーク履歴はありません。「新規作成」からチャットやグループを始めましょう。</p>`;
+      if (limeChats.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-10 px-4">トーク履歴はありません。「新規作成」からチャットやグループを始めましょう。</p>`;
         return;
       }
 
-      chatListEl.innerHTML = "";
-      limeChatsList.forEach((chat) => {
+      const myUid = window.currentUserUid;
+      listEl.innerHTML = limeChats.map((chat) => {
         const info = getChatDisplayInfo(chat);
         const isSelected = chat.id === activeLimeChatId;
+        const unread = (chat.unreadCounts && typeof chat.unreadCounts[myUid] === "number")
+          ? chat.unreadCounts[myUid]
+          : 0;
+        const timeText = formatShortTime(chat.lastMessageAt || chat.updatedAt);
 
-        const chatItem = document.createElement("button");
-        chatItem.type = "button";
-        chatItem.className = `w-full flex items-center gap-3 p-2.5 rounded-2xl transition text-left cursor-pointer ${
-          isSelected ? "bg-lime-50 border border-lime-200" : "hover:bg-slate-50 border border-transparent"
-        }`;
-        chatItem.onclick = () => openLimeChatRoom(chat.id);
+        const avatarHtml = info.isGroup
+          ? `<div class="w-12 h-12 rounded-full bg-lime-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+               </svg>
+             </div>`
+          : `<div class="w-12 h-12 rounded-full bg-lime-100 border border-lime-200 overflow-hidden flex items-center justify-center text-sm font-bold text-lime-700 shrink-0">
+               ${renderAvatarInner(info.avatarUrl, info.name)}
+             </div>`;
 
-        const chatAvatar = document.createElement("div");
-        chatAvatar.className = `w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold shrink-0 ${
-          info.isGroup ? "bg-emerald-100 text-emerald-700 border border-emerald-200" : "bg-lime-100 text-lime-700 border border-lime-200"
-        }`;
-        if (info.isGroup) {
-          chatAvatar.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`;
-        } else {
-          renderAvatarContent(chatAvatar, info.avatarUrl, info.fallbackChar);
-        }
-
-        const chatTextWrap = document.createElement("div");
-        chatTextWrap.className = "min-w-0 flex-1";
-
-        const topRow = document.createElement("div");
-        topRow.className = "flex items-center justify-between gap-2";
-
-        const nameP = document.createElement("p");
-        nameP.className = "text-xs sm:text-sm font-bold text-slate-900 truncate";
-        nameP.textContent = info.name;
-
-        const timeSpan = document.createElement("span");
-        timeSpan.className = "text-[10px] text-slate-400 shrink-0";
-        if (chat.lastMessageAt) {
-          const d = new Date(chat.lastMessageAt);
-          if (!isNaN(d.getTime())) {
-            timeSpan.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-          }
-        }
-
-        topRow.appendChild(nameP);
-        topRow.appendChild(timeSpan);
-
-        const bottomRow = document.createElement("div");
-        bottomRow.className = "flex items-center justify-between gap-2 mt-0.5";
-
-        const lastMsgP = document.createElement("p");
-        lastMsgP.className = "text-xs text-slate-500 truncate";
-        lastMsgP.textContent = chat.lastMessage || "メッセージはまだありません";
-        bottomRow.appendChild(lastMsgP);
-
-        const unreadCount = getChatUnreadCountForMe(chat);
-        if (unreadCount > 0) {
-          const itemBadge = document.createElement("span");
-          itemBadge.className = "shrink-0 min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center leading-none";
-          itemBadge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
-          bottomRow.appendChild(itemBadge);
-        }
-
-        chatTextWrap.appendChild(topRow);
-        chatTextWrap.appendChild(bottomRow);
-        chatItem.appendChild(chatAvatar);
-        chatItem.appendChild(chatTextWrap);
-        chatListEl.appendChild(chatItem);
-      });
+        return `
+          <button
+            type="button"
+            onclick="openLimeChatRoom('${escapeHtml(chat.id)}')"
+            class="w-full flex items-center gap-3 p-3 rounded-2xl transition text-left cursor-pointer ${isSelected ? "bg-lime-50 border border-lime-200" : "hover:bg-slate-50 border border-transparent"}"
+          >
+            ${avatarHtml}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(info.name)}</p>
+                <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(timeText)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <p class="text-xs text-slate-500 truncate">${escapeHtml(chat.lastMessage || "メッセージはまだありません")}</p>
+                ${unread > 0 ? `<span class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-lime-500 text-white text-[11px] font-bold flex items-center justify-center">${unread > 99 ? "99+" : unread}</span>` : ""}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join("");
     }
 
-    async function handleLimeSearchAdd(event) {
-      event.preventDefault();
-      const input = document.getElementById("limeSearchIdInput");
-      const errEl = document.getElementById("limeSearchError");
-      const btn = document.getElementById("limeSearchAddBtn");
-      errEl.classList.add("hidden");
-
-      const rawId = input.value.trim().replace(/^@+/, "");
-      if (!rawId) return;
-
-      btn.disabled = true;
-      btn.textContent = "検索中";
-
-      try {
-        const found = await window.findPortalUserByCustomId(rawId);
-        if (!found) {
-          errEl.textContent = `@${rawId} は見つかりませんでした。`;
-          errEl.classList.remove("hidden");
-          return;
-        }
-        if (found.uid === window.currentUserUid) {
-          errEl.textContent = "自分自身のIDは追加できません。";
-          errEl.classList.remove("hidden");
-          return;
-        }
-
-        const chatId = await window.startOrGetDirectLimeChat(found);
-        input.value = "";
-        closeLimeNewTalkModal();
-        openLimeChatRoom(chatId);
-        showToast(`${found.limeName || found.customId} とトークを開始しました`);
-      } catch (err) {
-        errEl.textContent = "追加に失敗しました。再度お試しください。";
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "トークを開始";
-      }
-    }
-
-    // 新規作成モーダル（チャット / グループ切り替え）関連
-    function openLimeNewTalkModal(initialMode = "chat") {
-      pendingGroupMembers = [];
-      document.getElementById("limeSearchIdInput").value = "";
-      document.getElementById("limeSearchError").classList.add("hidden");
-      document.getElementById("limeGroupNameInput").value = "";
-      document.getElementById("limeGroupMemberIdInput").value = "";
-      document.getElementById("limeGroupError").classList.add("hidden");
-
-      switchLimeNewTalkMode(initialMode);
-      renderGroupModalMembers();
-      document.getElementById("limeNewTalkModal").classList.remove("hidden");
-    }
-
-    function closeLimeNewTalkModal() {
-      document.getElementById("limeNewTalkModal").classList.add("hidden");
-    }
-
-    function switchLimeNewTalkMode(mode) {
-      currentLimeNewTalkMode = mode === "group" ? "group" : "chat";
-      const chatBtn = document.getElementById("limeNewModeChatBtn");
-      const groupBtn = document.getElementById("limeNewModeGroupBtn");
-      const directPanel = document.getElementById("limeNewDirectPanel");
-      const groupPanel = document.getElementById("limeNewGroupPanel");
-      const titleEl = document.getElementById("limeNewTalkModalTitle");
-
-      if (currentLimeNewTalkMode === "group") {
-        groupBtn.className = "py-2 text-xs font-bold rounded-lg bg-lime-500 text-white shadow-sm transition cursor-pointer";
-        chatBtn.className = "py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer";
-        directPanel.classList.add("hidden");
-        groupPanel.classList.remove("hidden");
-        titleEl.textContent = "新しいグループを作成";
-      } else {
-        chatBtn.className = "py-2 text-xs font-bold rounded-lg bg-lime-500 text-white shadow-sm transition cursor-pointer";
-        groupBtn.className = "py-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer";
-        groupPanel.classList.add("hidden");
-        directPanel.classList.remove("hidden");
-        titleEl.textContent = "新しいトークを開始";
-      }
-    }
-
-    function renderGroupModalMembers() {
-      const chipsEl = document.getElementById("limeGroupSelectedChips");
-      const pickerWrap = document.getElementById("limeGroupFriendsPickerWrap");
-      const pickerEl = document.getElementById("limeGroupFriendsPicker");
-
-      chipsEl.innerHTML = "";
-      // 自分自身チップ
-      const myChip = document.createElement("span");
-      myChip.className = "inline-flex items-center gap-1 bg-lime-100 text-lime-800 text-xs font-semibold px-2.5 py-1 rounded-full";
-      myChip.textContent = `${window.currentUserProfile?.limeName || window.currentCustomId || "自分"} (自分)`;
-      chipsEl.appendChild(myChip);
-
-      pendingGroupMembers.forEach((m) => {
-        const chip = document.createElement("span");
-        chip.className = "inline-flex items-center gap-1.5 bg-slate-200 text-slate-800 text-xs font-medium px-2.5 py-1 rounded-full";
-        chip.textContent = `${m.limeName || m.customId} (@${m.customId})`;
-
-        const rmBtn = document.createElement("button");
-        rmBtn.type = "button";
-        rmBtn.className = "text-slate-500 hover:text-rose-600 font-bold cursor-pointer";
-        rmBtn.textContent = "×";
-        rmBtn.onclick = () => {
-          pendingGroupMembers = pendingGroupMembers.filter((item) => item.uid !== m.uid);
-          renderGroupModalMembers();
-        };
-        chip.appendChild(rmBtn);
-        chipsEl.appendChild(chip);
-      });
-
-      // 既存トーク相手からの選択リスト
-      const directChats = limeChatsList.filter((c) => c.type !== "group");
-      if (directChats.length > 0) {
-        pickerWrap.classList.remove("hidden");
-        pickerEl.innerHTML = "";
-        directChats.forEach((chat) => {
-          const info = getChatDisplayInfo(chat);
-          if (!info.peerUid) return;
-          const already = pendingGroupMembers.some((m) => m.uid === info.peerUid);
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs border transition cursor-pointer ${
-            already ? "bg-lime-50 border-lime-300 text-lime-800 font-semibold" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-          }`;
-          btn.innerHTML = `<span>${info.name} <span class="font-mono text-slate-400">${info.subId}</span></span><span>${already ? "選択中 ✓" : "+ 追加"}</span>`;
-          btn.onclick = () => {
-            if (already) {
-              pendingGroupMembers = pendingGroupMembers.filter((m) => m.uid !== info.peerUid);
-            } else {
-              const peerProf = (chat.participantProfiles || {})[info.peerUid] || {
-                uid: info.peerUid,
-                customId: info.subId.replace(/^@/, ""),
-                limeName: info.name,
-                avatarDataUrl: info.avatarUrl
-              };
-              pendingGroupMembers.push(peerProf);
-            }
-            renderGroupModalMembers();
-          };
-          pickerEl.appendChild(btn);
-        });
-      } else {
-        pickerWrap.classList.add("hidden");
-      }
-    }
-
-    async function addGroupMemberById() {
-      const input = document.getElementById("limeGroupMemberIdInput");
-      const errEl = document.getElementById("limeGroupError");
-      errEl.classList.add("hidden");
-
-      const rawId = input.value.trim().replace(/^@+/, "");
-      if (!rawId) return;
-
-      try {
-        const found = await window.findPortalUserByCustomId(rawId);
-        if (!found) {
-          errEl.textContent = `@${rawId} は見つかりませんでした。`;
-          errEl.classList.remove("hidden");
-          return;
-        }
-        if (found.uid === window.currentUserUid) {
-          errEl.textContent = "自分はすでにメンバーに含まれています。";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        if (pendingGroupMembers.some((m) => m.uid === found.uid)) {
-          errEl.textContent = "すでに追加されています。";
-          errEl.classList.remove("hidden");
-          return;
-        }
-
-        pendingGroupMembers.push(found);
-        input.value = "";
-        renderGroupModalMembers();
-      } catch (err) {
-        errEl.textContent = "メンバー検索に失敗しました。";
-        errEl.classList.remove("hidden");
-      }
-    }
-
-    async function handleCreateLimeGroup() {
-      const groupName = document.getElementById("limeGroupNameInput").value.trim();
-      const errEl = document.getElementById("limeGroupError");
-      const btn = document.getElementById("limeGroupCreateSubmitBtn");
-      errEl.classList.add("hidden");
-
-      if (!groupName) {
-        errEl.textContent = "グループ名を入力してください。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "作成中...";
-      try {
-        const groupId = await window.createLimeGroupInCloud(groupName, pendingGroupMembers);
-        closeLimeNewTalkModal();
-        openLimeChatRoom(groupId);
-        showToast(`グループ「${groupName}」を作成しました`);
-      } catch (err) {
-        errEl.textContent = "グループの作成に失敗しました。";
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "グループを作成";
-      }
-    }
-
-    // グループ設定モーダル（既存グループへの新規メンバー追加・グループ名編集）
-    function openLimeGroupSettingsModal() {
-      if (!activeLimeChatId) return;
-      const activeChat = limeChatsList.find((c) => c.id === activeLimeChatId);
-      if (!activeChat || activeChat.type !== "group") return;
-
-      document.getElementById("limeSettingsAddMemberIdInput").value = "";
-      document.getElementById("limeSettingsError").classList.add("hidden");
-      renderLimeGroupSettingsContent(activeChat);
-      document.getElementById("limeGroupSettingsModal").classList.remove("hidden");
-    }
-
-    function closeLimeGroupSettingsModal() {
-      document.getElementById("limeGroupSettingsModal").classList.add("hidden");
-    }
-
-    function renderLimeGroupSettingsContent(chat) {
-      if (!chat) return;
-      const nameInput = document.getElementById("limeEditGroupNameInput");
-      if (nameInput && document.activeElement !== nameInput) {
-        nameInput.value = chat.groupName || "";
-      }
-
-      const participants = Array.isArray(chat.participants) ? chat.participants : [];
-      const profiles = chat.participantProfiles || {};
-      const countEl = document.getElementById("limeSettingsMemberCount");
-      const listEl = document.getElementById("limeSettingsCurrentMembersList");
-
-      if (countEl) countEl.textContent = `${participants.length}人`;
-      if (listEl) {
-        listEl.innerHTML = "";
-        participants.forEach((uid) => {
-          const prof = profiles[uid] || { customId: "user", limeName: "メンバー", avatarDataUrl: "" };
-          const row = document.createElement("div");
-          row.className = "flex items-center justify-between gap-2.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2";
-
-          const left = document.createElement("div");
-          left.className = "flex items-center gap-2.5 min-w-0";
-
-          const av = document.createElement("div");
-          av.className = "w-8 h-8 rounded-full bg-lime-100 border border-lime-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0";
-          renderAvatarContent(av, prof.avatarDataUrl || "", prof.limeName || prof.customId || "?");
-
-          const meta = document.createElement("div");
-          meta.className = "min-w-0";
-          const nameP = document.createElement("p");
-          nameP.className = "text-xs font-bold text-slate-900 truncate";
-          nameP.textContent = prof.limeName || prof.customId || "メンバー";
-          const idP = document.createElement("p");
-          idP.className = "text-[10px] font-mono text-slate-500 truncate";
-          idP.textContent = `@${prof.customId || "user"}`;
-
-          meta.appendChild(nameP);
-          meta.appendChild(idP);
-          left.appendChild(av);
-          left.appendChild(meta);
-          row.appendChild(left);
-
-          if (uid === window.currentUserUid) {
-            const selfBadge = document.createElement("span");
-            selfBadge.className = "shrink-0 text-[10px] font-bold bg-lime-100 text-lime-700 px-2 py-0.5 rounded-full";
-            selfBadge.textContent = "自分";
-            row.appendChild(selfBadge);
-          }
-
-          listEl.appendChild(row);
-        });
-      }
-
-      // 未参加のトーク相手（友だち）をワンタップ追加候補として表示
-      const pickerWrap = document.getElementById("limeSettingsFriendsPickerWrap");
-      const pickerEl = document.getElementById("limeSettingsFriendsPicker");
-      const participantSet = new Set(participants);
-      const candidateFriends = [];
-
-      limeChatsList.forEach((c) => {
-        if (c.type === "group") return;
-        const info = getChatDisplayInfo(c);
-        if (info.peerUid && !participantSet.has(info.peerUid)) {
-          const peerProf = (c.participantProfiles || {})[info.peerUid] || {
-            uid: info.peerUid,
-            customId: info.subId.replace(/^@/, ""),
-            limeName: info.name,
-            avatarDataUrl: info.avatarUrl
-          };
-          candidateFriends.push(peerProf);
-        }
-      });
-
-      if (candidateFriends.length > 0) {
-        pickerWrap.classList.remove("hidden");
-        pickerEl.innerHTML = "";
-        candidateFriends.forEach((friend) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs bg-white hover:bg-lime-50 border border-slate-200 hover:border-lime-300 text-slate-700 transition cursor-pointer";
-          btn.innerHTML = `<span class="truncate">${friend.limeName || friend.customId} <span class="font-mono text-slate-400">@${friend.customId}</span></span><span class="shrink-0 font-bold text-lime-600">+ 追加</span>`;
-          btn.onclick = () => addSingleMemberToActiveGroup(friend);
-          pickerEl.appendChild(btn);
-        });
-      } else {
-        pickerWrap.classList.add("hidden");
-      }
-    }
-
-    async function addSingleMemberToActiveGroup(memberProfile) {
-      if (!activeLimeChatId || !memberProfile) return;
-      const errEl = document.getElementById("limeSettingsError");
-      errEl.classList.add("hidden");
-
-      try {
-        await window.addMemberToLimeGroupInCloud(activeLimeChatId, memberProfile);
-        showToast(`${memberProfile.limeName || memberProfile.customId} をグループに追加しました`);
-      } catch (err) {
-        if (err.message === "ALREADY_MEMBER") {
-          errEl.textContent = "すでにグループに参加しています。";
-        } else {
-          errEl.textContent = "メンバーの追加に失敗しました。";
-        }
-        errEl.classList.remove("hidden");
-      }
-    }
-
-    async function handleAddMemberToExistingGroupById() {
-      const input = document.getElementById("limeSettingsAddMemberIdInput");
-      const errEl = document.getElementById("limeSettingsError");
-      const btn = document.getElementById("limeSettingsAddMemberBtn");
-      errEl.classList.add("hidden");
-
-      const rawId = input.value.trim().replace(/^@+/, "");
-      if (!rawId || !activeLimeChatId) return;
-
-      btn.disabled = true;
-      btn.textContent = "追加中";
-      try {
-        const found = await window.findPortalUserByCustomId(rawId);
-        if (!found) {
-          errEl.textContent = `@${rawId} は見つかりませんでした。`;
-          errEl.classList.remove("hidden");
-          return;
-        }
-        await window.addMemberToLimeGroupInCloud(activeLimeChatId, found);
-        input.value = "";
-        showToast(`${found.limeName || found.customId} をグループに追加しました`);
-      } catch (err) {
-        if (err.message === "ALREADY_MEMBER") {
-          errEl.textContent = `@${rawId} はすでにグループに参加しています。`;
-        } else {
-          errEl.textContent = "メンバーの追加に失敗しました。";
-        }
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "追加";
-      }
-    }
-
-    async function handleUpdateLimeGroupName() {
-      const input = document.getElementById("limeEditGroupNameInput");
-      const btn = document.getElementById("limeSaveGroupNameBtn");
-      const errEl = document.getElementById("limeSettingsError");
-      errEl.classList.add("hidden");
-
-      if (!activeLimeChatId) return;
-      const newName = input.value.trim();
-      if (!newName) {
-        errEl.textContent = "グループ名を入力してください。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "保存中";
-      try {
-        await window.updateLimeGroupNameInCloud(activeLimeChatId, newName);
-        showToast("グループ名を変更しました");
-      } catch (err) {
-        errEl.textContent = "グループ名の変更に失敗しました。";
-        errEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "名前変更";
-      }
-    }
-
-    function updateActiveLimeRoomHeader(info) {
+    function updateActiveChatRoomHeader(chat) {
+      const info = getChatDisplayInfo(chat);
       const avatarEl = document.getElementById("limeRoomPeerAvatar");
       const nameEl = document.getElementById("limeRoomPeerName");
       const idEl = document.getElementById("limeRoomPeerId");
-      const settingsBtn = document.getElementById("limeRoomGroupSettingsBtn");
+      const groupSettingsBtn = document.getElementById("limeRoomGroupSettingsBtn");
 
-      nameEl.textContent = info.name;
-      idEl.textContent = info.subId;
-      if (info.isGroup) {
-        avatarEl.innerHTML = `<svg class="w-5 h-5 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`;
-        if (settingsBtn) {
-          settingsBtn.classList.remove("hidden");
-          settingsBtn.classList.add("flex");
+      if (nameEl) nameEl.textContent = info.name;
+      if (idEl) idEl.textContent = info.subId;
+      if (avatarEl) {
+        if (info.isGroup) {
+          avatarEl.innerHTML = `<svg class="w-5 h-5 text-lime-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>`;
+        } else {
+          avatarEl.innerHTML = renderAvatarInner(info.avatarUrl, info.name);
         }
-      } else {
-        renderAvatarContent(avatarEl, info.avatarUrl, info.fallbackChar);
-        if (settingsBtn) {
-          settingsBtn.classList.add("hidden");
-          settingsBtn.classList.remove("flex");
+      }
+      if (groupSettingsBtn) {
+        if (info.isGroup) {
+          groupSettingsBtn.classList.remove("hidden");
+          groupSettingsBtn.classList.add("flex");
+        } else {
+          groupSettingsBtn.classList.add("hidden");
+          groupSettingsBtn.classList.remove("flex");
         }
       }
     }
 
     function openLimeChatRoom(chatId) {
-      activeLimeChatId = chatId;
+      const chat = limeChats.find((c) => c.id === chatId);
+      if (!chat) return;
 
-      const emptyState = document.getElementById("limeChatEmptyState");
-      const activeContainer = document.getElementById("limeActiveChatContainer");
+      activeLimeChatId = chatId;
+      activeLimeMessages = [];
+
       const sidebar = document.getElementById("limeChatSidebar");
       const room = document.getElementById("limeChatRoom");
+      const emptyState = document.getElementById("limeChatEmptyState");
+      const activeContainer = document.getElementById("limeActiveChatContainer");
 
-      emptyState.classList.add("hidden");
-      activeContainer.classList.remove("hidden");
-
-      // モバイル表示時はサイドバーを隠してルームを全画面表示
-      sidebar.classList.add("hidden", "md:flex");
-      room.classList.remove("hidden");
-      room.classList.add("flex");
-
-      const activeChat = limeChatsList.find((c) => c.id === chatId);
-      if (activeChat) {
-        updateActiveLimeRoomHeader(getChatDisplayInfo(activeChat));
-        if (activeChat.unreadCounts && window.currentUserUid) {
-          activeChat.unreadCounts[window.currentUserUid] = 0;
-        }
-        recalcTotalLimeUnread();
-        if (window.markLimeChatAsRead) {
-          window.markLimeChatAsRead(chatId);
-        }
+      if (sidebar) sidebar.classList.add("hidden", "md:flex");
+      if (room) {
+        room.classList.remove("hidden");
+        room.classList.add("flex");
       }
+      emptyState?.classList.add("hidden");
+      activeContainer?.classList.remove("hidden");
 
-      renderLimeLists();
+      updateActiveChatRoomHeader(chat);
+      renderLimeChatList();
+
       if (window.subscribeLimeMessages) {
         window.subscribeLimeMessages(chatId);
       }
+      if (window.markLimeChatAsRead) {
+        window.markLimeChatAsRead(chatId);
+      }
     }
+    window.openLimeChatRoom = openLimeChatRoom;
 
     function backToLimeChatList() {
+      activeLimeChatId = null;
+      if (window.subscribeLimeMessages) {
+        window.subscribeLimeMessages(null);
+      }
       const sidebar = document.getElementById("limeChatSidebar");
       const room = document.getElementById("limeChatRoom");
-      sidebar.classList.remove("hidden");
-      room.classList.add("hidden");
-      room.classList.remove("flex");
+      const emptyState = document.getElementById("limeChatEmptyState");
+      const activeContainer = document.getElementById("limeActiveChatContainer");
+
+      if (sidebar) sidebar.classList.remove("hidden");
+      if (room) {
+        room.classList.add("hidden");
+        room.classList.remove("flex");
+      }
+      activeContainer?.classList.add("hidden");
+      emptyState?.classList.remove("hidden");
+      renderLimeChatList();
     }
 
-    let lastRenderedLimeChatId = null;
-    let lastRenderedLimeMessages = [];
+    function isLimeChatRoomVisibleAndFocused(chatId) {
+      const viewer = document.getElementById("limeAppViewer");
+      const isOpen = viewer && viewer.classList.contains("open");
+      return Boolean(isOpen && activeLimeChatId === chatId && document.visibilityState === "visible");
+    }
+    window.isLimeChatRoomVisibleAndFocused = isLimeChatRoomVisibleAndFocused;
 
-    window.onLimeMessagesUpdated = function (chatId, messages) {
+    window.onLimeMessagesUpdated = function (chatId, msgs) {
       if (chatId !== activeLimeChatId) return;
-      lastRenderedLimeChatId = chatId;
-      lastRenderedLimeMessages = messages || [];
-
-      const activeChat = limeChatsList.find((c) => c.id === chatId);
-      if (activeChat && getChatUnreadCountForMe(activeChat) > 0 && isLimeChatRoomVisible(chatId)) {
-        if (activeChat.unreadCounts && window.currentUserUid) {
-          activeChat.unreadCounts[window.currentUserUid] = 0;
-        }
-        recalcTotalLimeUnread();
-        if (window.markLimeChatAsRead) {
-          window.markLimeChatAsRead(chatId);
-        }
+      activeLimeMessages = msgs || [];
+      renderLimeMessagesList(chatId, activeLimeMessages);
+      if (isLimeChatRoomVisibleAndFocused(chatId) && window.markLimeChatAsRead) {
+        window.markLimeChatAsRead(chatId);
       }
-
-      renderLimeMessagesList(chatId, lastRenderedLimeMessages);
     };
 
-    function renderLimeMessagesList(chatId, messages) {
+    function renderLimeMessagesList(chatId, msgs) {
       const area = document.getElementById("limeMessagesArea");
       if (!area) return;
 
-      const activeChat = limeChatsList.find((c) => c.id === chatId);
+      const chat = limeChats.find((c) => c.id === chatId);
+      const myUid = window.currentUserUid;
+      const profiles = (chat && chat.participantProfiles) || {};
+      const lastReadMap = (chat && chat.lastReadAt) || {};
+      const otherParticipants = ((chat && chat.participants) || []).filter((uid) => uid !== myUid);
 
-      if (!messages || messages.length === 0) {
-        area.innerHTML = `<div class="h-full flex items-center justify-center"><p class="text-xs text-slate-500 bg-white/80 px-4 py-2 rounded-full shadow-sm">最初のメッセージを送ってみましょう！</p></div>`;
+      if (!msgs || msgs.length === 0) {
+        area.innerHTML = `<div class="text-center py-10"><span class="inline-block bg-white/80 text-slate-500 text-xs px-4 py-1.5 rounded-full shadow-sm">メッセージを送信してトークを始めましょう！</span></div>`;
         return;
       }
 
-      const profiles = activeChat?.participantProfiles || {};
-      const isGroup = activeChat?.type === "group";
-      const participants = Array.isArray(activeChat?.participants) ? activeChat.participants : [];
-      const lastReadAtMap = activeChat?.lastReadAt || {};
+      area.innerHTML = msgs.map((msg) => {
+        const isMine = msg.senderUid === myUid;
+        const timeStr = formatShortTime(msg.createdAt);
 
-      area.innerHTML = "";
-      messages.forEach((msg) => {
-        const isMe = msg.senderUid === window.currentUserUid;
-        const row = document.createElement("div");
-        row.className = `flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"}`;
-
-        const timeDate = msg.createdAt ? new Date(msg.createdAt) : null;
-        const timeText = timeDate && !isNaN(timeDate.getTime())
-          ? `${String(timeDate.getHours()).padStart(2, "0")}:${String(timeDate.getMinutes()).padStart(2, "0")}`
-          : "";
-
-        if (!isMe) {
-          const senderProf = profiles[msg.senderUid] || {};
-          const av = document.createElement("div");
-          av.className = "w-8 h-8 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0 self-start mt-0.5 shadow-sm";
-          renderAvatarContent(av, senderProf.avatarDataUrl || "", senderProf.limeName || senderProf.customId || "?");
-          row.appendChild(av);
-
-          const col = document.createElement("div");
-          col.className = "max-w-[75%] space-y-1";
-
-          if (isGroup) {
-            const senderName = document.createElement("p");
-            senderName.className = "text-[11px] font-semibold text-slate-600 pl-1";
-            senderName.textContent = senderProf.limeName || senderProf.customId || "メンバー";
-            col.appendChild(senderName);
-          }
-
-          const bubbleRow = document.createElement("div");
-          bubbleRow.className = "flex items-end gap-1.5";
-
-          const bubble = document.createElement("div");
-          bubble.className = "bg-white text-slate-900 text-xs sm:text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm break-words whitespace-pre-wrap leading-relaxed";
-          bubble.textContent = msg.text;
-
-          const timeEl = document.createElement("span");
-          timeEl.className = "text-[10px] text-slate-500 shrink-0";
-          timeEl.textContent = timeText;
-
-          bubbleRow.appendChild(bubble);
-          bubbleRow.appendChild(timeEl);
-          col.appendChild(bubbleRow);
-          row.appendChild(col);
-        } else {
-          // 他の参加者の最終既読時刻（lastReadAt）とメッセージ作成時刻を比較して既読判定
-          const otherUids = participants.filter((uid) => uid !== window.currentUserUid);
+        if (isMine) {
           let readCount = 0;
-          otherUids.forEach((uid) => {
-            const peerReadIso = lastReadAtMap[uid];
-            if (peerReadIso && msg.createdAt && peerReadIso >= msg.createdAt) {
-              readCount += 1;
+          otherParticipants.forEach((uid) => {
+            const readIso = lastReadMap[uid];
+            if (readIso && msg.createdAt && readIso >= msg.createdAt) {
+              readCount++;
             }
           });
+          const readLabel = readCount > 0
+            ? (chat && chat.type === "group" && readCount > 1 ? `既読 ${readCount}` : "既読")
+            : "";
 
-          const metaCol = document.createElement("div");
-          metaCol.className = "flex flex-col items-end justify-end shrink-0 leading-tight";
-
-          if (readCount > 0) {
-            const readEl = document.createElement("span");
-            readEl.className = "text-[10px] font-medium text-slate-500";
-            readEl.textContent = isGroup && readCount > 1 ? `既読 ${readCount}` : "既読";
-            metaCol.appendChild(readEl);
-          }
-
-          const timeEl = document.createElement("span");
-          timeEl.className = "text-[10px] text-slate-500";
-          timeEl.textContent = timeText;
-          metaCol.appendChild(timeEl);
-
-          const bubble = document.createElement("div");
-          bubble.className = "max-w-[75%] bg-[#8de055] text-slate-950 text-xs sm:text-sm px-3.5 py-2.5 rounded-2xl rounded-tr-sm shadow-sm break-words whitespace-pre-wrap leading-relaxed";
-          bubble.textContent = msg.text;
-
-          row.appendChild(metaCol);
-          row.appendChild(bubble);
+          return `
+            <div class="flex items-end justify-end gap-1.5">
+              <div class="flex flex-col items-end text-[10px] text-slate-500 leading-tight shrink-0 mb-0.5">
+                ${readLabel ? `<span class="font-semibold text-slate-600">${escapeHtml(readLabel)}</span>` : ""}
+                <span>${escapeHtml(timeStr)}</span>
+              </div>
+              <div class="max-w-[75%] bg-[#84cc16] text-slate-950 font-medium text-sm px-3.5 py-2.5 rounded-2xl rounded-tr-sm shadow-sm break-words">
+                ${escapeHtml(msg.text)}
+              </div>
+            </div>
+          `;
+        } else {
+          const sender = profiles[msg.senderUid] || {};
+          const senderName = sender.limeName || sender.customId || "ユーザー";
+          return `
+            <div class="flex items-start gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0 shadow-sm mt-0.5">
+                ${renderAvatarInner(sender.avatarDataUrl, senderName)}
+              </div>
+              <div class="min-w-0 max-w-[75%]">
+                ${chat && chat.type === "group" ? `<p class="text-[11px] font-semibold text-slate-600 mb-0.5 ml-1">${escapeHtml(senderName)}</p>` : ""}
+                <div class="flex items-end gap-1.5">
+                  <div class="bg-white text-slate-900 text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm border border-slate-100 break-words">
+                    ${escapeHtml(msg.text)}
+                  </div>
+                  <span class="text-[10px] text-slate-500 shrink-0 mb-0.5">${escapeHtml(timeStr)}</span>
+                </div>
+              </div>
+            </div>
+          `;
         }
-
-        area.appendChild(row);
-      });
+      }).join("");
 
       area.scrollTop = area.scrollHeight;
     }
 
     async function handleSendLimeMessage(event) {
       event.preventDefault();
+      if (!activeLimeChatId) return;
       const input = document.getElementById("limeMessageInput");
-      const btn = document.getElementById("limeSendBtn");
-      const text = input.value.trim();
-      if (!text || !activeLimeChatId) return;
+      const text = (input?.value || "").trim();
+      if (!text) return;
 
       input.value = "";
-      btn.disabled = true;
       try {
         await window.sendLimeMessageToCloud(activeLimeChatId, text);
       } catch (err) {
-        input.value = text;
+        console.error("送信エラー:", err);
         showToast("メッセージの送信に失敗しました");
-      } finally {
-        btn.disabled = false;
-        input.focus();
       }
     }
 
-    // =========================================================
-    // 9. アカウント認証モーダル（専用IDログイン・新規登録）
-    // =========================================================
-    function renderAvatarContent(containerEl, avatarUrl, fallbackText) {
-      if (!containerEl) return;
-      containerEl.innerHTML = "";
-      if (avatarUrl) {
-        const img = document.createElement("img");
-        img.src = avatarUrl;
-        img.alt = "";
-        img.className = "w-full h-full object-cover";
-        containerEl.appendChild(img);
+    // LIME 新規作成モーダル（チャット / グループ）
+    function openLimeNewTalkModal(defaultMode = "chat") {
+      selectedNewGroupMembers.clear();
+      const searchInput = document.getElementById("limeSearchIdInput");
+      const groupNameInput = document.getElementById("limeGroupNameInput");
+      const groupMemberInput = document.getElementById("limeGroupMemberIdInput");
+      if (searchInput) searchInput.value = "";
+      if (groupNameInput) groupNameInput.value = "";
+      if (groupMemberInput) groupMemberInput.value = "";
+      document.getElementById("limeSearchError")?.classList.add("hidden");
+      document.getElementById("limeGroupError")?.classList.add("hidden");
+
+      renderGroupMemberSelectionUI();
+      switchLimeNewTalkMode(defaultMode);
+      document.getElementById("limeNewTalkModal")?.classList.remove("hidden");
+    }
+
+    function closeLimeNewTalkModal() {
+      document.getElementById("limeNewTalkModal")?.classList.add("hidden");
+    }
+
+    function switchLimeNewTalkMode(mode) {
+      const chatBtn = document.getElementById("limeNewModeChatBtn");
+      const groupBtn = document.getElementById("limeNewModeGroupBtn");
+      const directPanel = document.getElementById("limeNewDirectPanel");
+      const groupPanel = document.getElementById("limeNewGroupPanel");
+      const titleEl = document.getElementById("limeNewTalkModalTitle");
+
+      if (mode === "group") {
+        if (titleEl) titleEl.textContent = "新しいグループを作成";
+        chatBtn?.classList.remove("bg-lime-500", "text-white", "shadow-sm");
+        chatBtn?.classList.add("text-slate-600");
+        groupBtn?.classList.add("bg-lime-500", "text-white", "shadow-sm");
+        groupBtn?.classList.remove("text-slate-600");
+        directPanel?.classList.add("hidden");
+        groupPanel?.classList.remove("hidden");
       } else {
-        const ch = String(fallbackText || "?").trim().charAt(0).toUpperCase() || "?";
-        containerEl.textContent = ch;
+        if (titleEl) titleEl.textContent = "新しいトークを開始";
+        groupBtn?.classList.remove("bg-lime-500", "text-white", "shadow-sm");
+        groupBtn?.classList.add("text-slate-600");
+        chatBtn?.classList.add("bg-lime-500", "text-white", "shadow-sm");
+        chatBtn?.classList.remove("text-slate-600");
+        groupPanel?.classList.add("hidden");
+        directPanel?.classList.remove("hidden");
       }
     }
 
-    function refreshUserAvatarUI() {
-      const prof = window.currentUserProfile || {};
-      const cleanId = window.currentCustomId || prof.customId || "user";
-      const displayName = prof.limeName || cleanId;
-      const avatarUrl = prof.avatarDataUrl || "";
+    async function handleLimeSearchAdd(event) {
+      event.preventDefault();
+      const errEl = document.getElementById("limeSearchError");
+      const btn = document.getElementById("limeSearchAddBtn");
+      const rawId = (document.getElementById("limeSearchIdInput")?.value || "").trim();
+      if (errEl) errEl.classList.add("hidden");
 
-      const headerImg = document.getElementById("headerAvatarImg");
-      const headerDot = document.getElementById("headerAvatarDot");
-      if (headerImg && headerDot) {
-        if (window.currentUserUid && avatarUrl) {
-          headerImg.src = avatarUrl;
-          headerImg.classList.remove("hidden");
-          headerDot.classList.add("hidden");
-        } else {
-          headerImg.classList.add("hidden");
-          headerDot.classList.remove("hidden");
+      if (!rawId) {
+        if (errEl) {
+          errEl.textContent = "相手の専用IDを入力してください。";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "検索中...";
+      }
+
+      try {
+        const peer = await window.findPortalUserByCustomId(rawId);
+        if (!peer) {
+          if (errEl) {
+            errEl.textContent = `@${rawId.replace(/^@+/, "")} は見つかりませんでした。`;
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+        if (peer.uid === window.currentUserUid) {
+          if (errEl) {
+            errEl.textContent = "自分自身のIDは追加できません。";
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+
+        const chatId = await window.startOrGetDirectLimeChat(peer);
+        closeLimeNewTalkModal();
+        openLimeChatRoom(chatId);
+      } catch (err) {
+        console.error("トーク開始エラー:", err);
+        if (errEl) {
+          errEl.textContent = "トークの開始に失敗しました。";
+          errEl.classList.remove("hidden");
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "トークを開始";
         }
       }
+    }
 
-      renderAvatarContent(document.getElementById("accountAvatarPreview"), avatarUrl, cleanId);
-      renderAvatarContent(document.getElementById("limeHeaderAvatar"), avatarUrl, displayName);
-      renderAvatarContent(document.getElementById("limeProfileAvatar"), avatarUrl, displayName);
+    function renderGroupMemberSelectionUI() {
+      const chipsEl = document.getElementById("limeGroupSelectedChips");
+      const pickerWrap = document.getElementById("limeGroupFriendsPickerWrap");
+      const pickerEl = document.getElementById("limeGroupFriendsPicker");
 
-      const limeHeaderName = document.getElementById("limeHeaderName");
-      const limeProfileName = document.getElementById("limeProfileDisplayName");
-      const limeProfileId = document.getElementById("limeProfileCustomId");
-      const limeNameInput = document.getElementById("limeNameInput");
+      if (chipsEl) {
+        const members = Array.from(selectedNewGroupMembers.values());
+        chipsEl.innerHTML = members.map((m) => `
+          <span class="inline-flex items-center gap-1 bg-lime-100 text-lime-800 text-xs font-semibold px-2.5 py-1 rounded-full">
+            <span>${escapeHtml(m.limeName || m.customId)}</span>
+            <button type="button" onclick="removeNewGroupMember('${escapeHtml(m.uid)}')" class="hover:text-rose-600 cursor-pointer">×</button>
+          </span>
+        `).join("");
+      }
 
-      if (limeHeaderName) limeHeaderName.textContent = displayName;
-      if (limeProfileName) limeProfileName.textContent = displayName;
-      if (limeProfileId) limeProfileId.textContent = `@${cleanId}`;
-      if (limeNameInput && document.activeElement !== limeNameInput) {
-        limeNameInput.value = displayName;
+      const friends = getDirectFriendsList();
+      if (pickerWrap && pickerEl) {
+        if (friends.length === 0) {
+          pickerWrap.classList.add("hidden");
+        } else {
+          pickerWrap.classList.remove("hidden");
+          pickerEl.innerHTML = friends.map((f) => {
+            const isAdded = selectedNewGroupMembers.has(f.uid);
+            return `
+              <button
+                type="button"
+                onclick="toggleNewGroupFriend('${escapeHtml(f.uid)}')"
+                class="w-full flex items-center justify-between px-3 py-2 rounded-xl border text-xs transition cursor-pointer ${isAdded ? "bg-lime-50 border-lime-400 text-lime-800 font-bold" : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"}"
+              >
+                <span class="truncate">${escapeHtml(f.limeName || f.customId)} (@${escapeHtml(f.customId)})</span>
+                <span>${isAdded ? "選択中 ✓" : "+ 追加"}</span>
+              </button>
+            `;
+          }).join("");
+        }
       }
     }
 
+    function toggleNewGroupFriend(uid) {
+      if (selectedNewGroupMembers.has(uid)) {
+        selectedNewGroupMembers.delete(uid);
+      } else {
+        const friend = getDirectFriendsList().find((f) => f.uid === uid);
+        if (friend) selectedNewGroupMembers.set(uid, friend);
+      }
+      renderGroupMemberSelectionUI();
+    }
+
+    function removeNewGroupMember(uid) {
+      selectedNewGroupMembers.delete(uid);
+      renderGroupMemberSelectionUI();
+    }
+
+    async function addGroupMemberById() {
+      const input = document.getElementById("limeGroupMemberIdInput");
+      const errEl = document.getElementById("limeGroupError");
+      const rawId = (input?.value || "").trim();
+      if (errEl) errEl.classList.add("hidden");
+      if (!rawId) return;
+
+      try {
+        const user = await window.findPortalUserByCustomId(rawId);
+        if (!user) {
+          if (errEl) {
+            errEl.textContent = `@${rawId.replace(/^@+/, "")} は見つかりませんでした。`;
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+        if (user.uid === window.currentUserUid) {
+          if (errEl) {
+            errEl.textContent = "自分は自動的にグループへ参加します。";
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+        selectedNewGroupMembers.set(user.uid, user);
+        if (input) input.value = "";
+        renderGroupMemberSelectionUI();
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = "メンバー検索に失敗しました。";
+          errEl.classList.remove("hidden");
+        }
+      }
+    }
+
+    async function handleCreateLimeGroup() {
+      const errEl = document.getElementById("limeGroupError");
+      const btn = document.getElementById("limeGroupCreateSubmitBtn");
+      const groupName = (document.getElementById("limeGroupNameInput")?.value || "").trim();
+      if (errEl) errEl.classList.add("hidden");
+
+      if (!groupName) {
+        if (errEl) {
+          errEl.textContent = "グループ名を入力してください。";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+
+      const members = Array.from(selectedNewGroupMembers.values());
+      if (members.length === 0) {
+        if (errEl) {
+          errEl.textContent = "1人以上のメンバーを追加してください。";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "作成中...";
+      }
+
+      try {
+        const chatId = await window.createLimeGroupInCloud(groupName, members);
+        closeLimeNewTalkModal();
+        openLimeChatRoom(chatId);
+        showToast(`グループ「${groupName}」を作成しました`);
+      } catch (err) {
+        console.error("グループ作成エラー:", err);
+        if (errEl) {
+          errEl.textContent = "グループの作成に失敗しました。";
+          errEl.classList.remove("hidden");
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "グループを作成";
+        }
+      }
+    }
+
+    // グループ設定モーダル（グループ名変更 & メンバー追加）
+    function openLimeGroupSettingsModal() {
+      const chat = limeChats.find((c) => c.id === activeLimeChatId);
+      if (!chat || chat.type !== "group") return;
+
+      const nameInput = document.getElementById("limeEditGroupNameInput");
+      const addIdInput = document.getElementById("limeSettingsAddMemberIdInput");
+      if (nameInput) nameInput.value = chat.groupName || "";
+      if (addIdInput) addIdInput.value = "";
+      document.getElementById("limeSettingsError")?.classList.add("hidden");
+
+      renderLimeGroupSettingsMembers(chat);
+      document.getElementById("limeGroupSettingsModal")?.classList.remove("hidden");
+    }
+
+    function closeLimeGroupSettingsModal() {
+      document.getElementById("limeGroupSettingsModal")?.classList.add("hidden");
+    }
+
+    function renderLimeGroupSettingsMembers(chat) {
+      const listEl = document.getElementById("limeSettingsCurrentMembersList");
+      const countEl = document.getElementById("limeSettingsMemberCount");
+      const pickerWrap = document.getElementById("limeSettingsFriendsPickerWrap");
+      const pickerEl = document.getElementById("limeSettingsFriendsPicker");
+
+      const participants = Array.isArray(chat.participants) ? chat.participants : [];
+      const profiles = chat.participantProfiles || {};
+      if (countEl) countEl.textContent = `${participants.length}人`;
+
+      if (listEl) {
+        listEl.innerHTML = participants.map((uid) => {
+          const prof = profiles[uid] || { customId: "user", limeName: "メンバー" };
+          return `
+            <div class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="w-8 h-8 rounded-full bg-lime-100 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0">
+                ${renderAvatarInner(prof.avatarDataUrl, prof.limeName || prof.customId)}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(prof.limeName || prof.customId)}</p>
+                <p class="text-[10px] font-mono text-slate-500 truncate">@${escapeHtml(prof.customId || "")}</p>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const unjoinedFriends = getDirectFriendsList().filter((f) => !participants.includes(f.uid));
+      if (pickerWrap && pickerEl) {
+        if (unjoinedFriends.length === 0) {
+          pickerWrap.classList.add("hidden");
+        } else {
+          pickerWrap.classList.remove("hidden");
+          pickerEl.innerHTML = unjoinedFriends.map((f) => `
+            <button
+              type="button"
+              onclick="handleAddFriendToExistingGroup('${escapeHtml(f.uid)}')"
+              class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 hover:bg-lime-50 border border-slate-200 text-xs text-slate-800 transition cursor-pointer"
+            >
+              <span class="truncate">${escapeHtml(f.limeName || f.customId)} (@${escapeHtml(f.customId)})</span>
+              <span class="font-bold text-lime-600">+ 追加</span>
+            </button>
+          `).join("");
+        }
+      }
+    }
+
+    async function handleUpdateLimeGroupName() {
+      if (!activeLimeChatId) return;
+      const newName = (document.getElementById("limeEditGroupNameInput")?.value || "").trim();
+      const errEl = document.getElementById("limeSettingsError");
+      if (errEl) errEl.classList.add("hidden");
+      if (!newName) {
+        if (errEl) {
+          errEl.textContent = "グループ名を入力してください。";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      try {
+        await window.updateLimeGroupNameInCloud(activeLimeChatId, newName);
+        showToast("グループ名を変更しました");
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = "グループ名の変更に失敗しました。";
+          errEl.classList.remove("hidden");
+        }
+      }
+    }
+
+    async function handleAddMemberToExistingGroupById() {
+      if (!activeLimeChatId) return;
+      const input = document.getElementById("limeSettingsAddMemberIdInput");
+      const errEl = document.getElementById("limeSettingsError");
+      const rawId = (input?.value || "").trim();
+      if (errEl) errEl.classList.add("hidden");
+      if (!rawId) return;
+
+      try {
+        const user = await window.findPortalUserByCustomId(rawId);
+        if (!user) {
+          if (errEl) {
+            errEl.textContent = `@${rawId.replace(/^@+/, "")} は見つかりませんでした。`;
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+        await window.addMemberToLimeGroupInCloud(activeLimeChatId, user);
+        if (input) input.value = "";
+        const updatedChat = limeChats.find((c) => c.id === activeLimeChatId);
+        if (updatedChat) renderLimeGroupSettingsMembers(updatedChat);
+        showToast(`${user.limeName || user.customId} を追加しました`);
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err.message === "ALREADY_MEMBER"
+            ? "すでにグループに参加しています。"
+            : "メンバーの追加に失敗しました。";
+          errEl.classList.remove("hidden");
+        }
+      }
+    }
+
+    async function handleAddFriendToExistingGroup(uid) {
+      if (!activeLimeChatId) return;
+      const friend = getDirectFriendsList().find((f) => f.uid === uid);
+      if (!friend) return;
+      try {
+        await window.addMemberToLimeGroupInCloud(activeLimeChatId, friend);
+        const updatedChat = limeChats.find((c) => c.id === activeLimeChatId);
+        if (updatedChat) renderLimeGroupSettingsMembers(updatedChat);
+        showToast(`${friend.limeName || friend.customId} を追加しました`);
+      } catch (err) {
+        showToast("メンバーの追加に失敗しました");
+      }
+    }
+
+    // =========================================================
+    // 8. 認証モーダル＆プロフィールアイコン設定
+    // =========================================================
     function openAuthModal() {
-      document.getElementById("authErrorMsg").classList.add("hidden");
+      switchAuthMode("login");
       updateNotificationPermissionUI();
       refreshUserAvatarUI();
-      document.getElementById("authModal").classList.remove("hidden");
+      document.getElementById("authModal")?.classList.remove("hidden");
     }
 
     function closeAuthModal() {
-      document.getElementById("authModal").classList.add("hidden");
+      document.getElementById("authModal")?.classList.add("hidden");
     }
 
     function switchAuthMode(mode) {
-      currentAuthMode = mode === "register" ? "register" : "login";
+      authMode = mode === "register" ? "register" : "login";
       const tabLogin = document.getElementById("authTabLogin");
-      const tabRegister = document.getElementById("authTabRegister");
+      const tabReg = document.getElementById("authTabRegister");
       const submitBtn = document.getElementById("authSubmitBtn");
-      const titleEl = document.getElementById("authModalTitle");
-      document.getElementById("authErrorMsg").classList.add("hidden");
+      const errEl = document.getElementById("authErrorMsg");
+      if (errEl) errEl.classList.add("hidden");
 
-      if (currentAuthMode === "register") {
-        tabRegister.className = "py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-white shadow transition cursor-pointer";
-        tabLogin.className = "py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition cursor-pointer";
-        submitBtn.textContent = "新規登録する";
-        titleEl.textContent = "専用IDを新規登録";
+      if (authMode === "register") {
+        tabLogin?.classList.remove("bg-slate-700", "text-white", "shadow");
+        tabLogin?.classList.add("text-slate-400");
+        tabReg?.classList.add("bg-slate-700", "text-white", "shadow");
+        tabReg?.classList.remove("text-slate-400");
+        if (submitBtn) submitBtn.textContent = "新規登録する";
       } else {
-        tabLogin.className = "py-1.5 text-xs font-semibold rounded-lg bg-slate-700 text-white shadow transition cursor-pointer";
-        tabRegister.className = "py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition cursor-pointer";
-        submitBtn.textContent = "ログインする";
-        titleEl.textContent = "ポータルにログイン";
+        tabReg?.classList.remove("bg-slate-700", "text-white", "shadow");
+        tabReg?.classList.add("text-slate-400");
+        tabLogin?.classList.add("bg-slate-700", "text-white", "shadow");
+        tabLogin?.classList.remove("text-slate-400");
+        if (submitBtn) submitBtn.textContent = "ログインする";
       }
     }
 
     async function handleAuthSubmit(event) {
       event.preventDefault();
-      const rawId = document.getElementById("authCustomIdInput").value;
-      const password = document.getElementById("authPasswordInput").value;
+      const idInput = document.getElementById("authCustomIdInput");
+      const passInput = document.getElementById("authPasswordInput");
       const errEl = document.getElementById("authErrorMsg");
       const submitBtn = document.getElementById("authSubmitBtn");
-      errEl.classList.add("hidden");
 
-      if (!rawId.trim() || !password) {
-        errEl.textContent = "専用IDとパスワードを入力してください。";
-        errEl.classList.remove("hidden");
+      if (errEl) errEl.classList.add("hidden");
+      const rawId = (idInput?.value || "").trim();
+      const password = passInput?.value || "";
+
+      if (!rawId || password.length < 6) {
+        if (errEl) {
+          errEl.textContent = "専用ID（3〜24文字の英数字）と6文字以上のパスワードを入力してください。";
+          errEl.classList.remove("hidden");
+        }
         return;
       }
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = currentAuthMode === "register" ? "登録中..." : "ログイン中...";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = authMode === "register" ? "登録中..." : "ログイン中...";
+      }
 
       try {
-        await window.firebaseAuthAction(currentAuthMode, rawId, password);
-        document.getElementById("authPasswordInput").value = "";
+        await window.firebaseAuthAction(authMode, rawId, password);
+        if (idInput) idInput.value = "";
+        if (passInput) passInput.value = "";
         closeAuthModal();
-        showToast(currentAuthMode === "register" ? "アカウントを作成しました！" : "ログインしました！");
+        showToast(authMode === "register" ? "アカウントを新規登録しました！" : "ログインしました！");
       } catch (err) {
-        const code = err?.code || "";
-        if (code === "custom/invalid-id") {
-          errEl.textContent = "専用IDは3〜24文字の半角英数字・アンダースコア・ハイフンで入力してください。";
-        } else if (code === "auth/email-already-in-use") {
-          errEl.textContent = "この専用IDはすでに登録されています。ログインをお試しください。";
-        } else if (code === "auth/weak-password") {
-          errEl.textContent = "パスワードは6文字以上で設定してください。";
-        } else if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-          errEl.textContent = "専用IDまたはパスワードが正しくありません。";
-        } else {
-          errEl.textContent = `認証に失敗しました (${code || err.message || "エラー"})`;
+        console.error("認証エラー:", err);
+        let msg = "認証に失敗しました。入力内容をご確認ください。";
+        if (err.code === "custom/invalid-id") {
+          msg = "専用IDは3〜24文字の半角英数字・ハイフン・アンダースコアで入力してください。";
+        } else if (err.code === "auth/email-already-in-use") {
+          msg = "この専用IDはすでに登録されています。";
+        } else if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
+          msg = "専用IDまたはパスワードが正しくありません。";
+        } else if (err.code === "auth/weak-password") {
+          msg = "パスワードは6文字以上で設定してください。";
+        } else if (err.code) {
+          msg = `エラー (${err.code}): ${err.message}`;
         }
-        errEl.classList.remove("hidden");
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove("hidden");
+        }
       } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = currentAuthMode === "register" ? "新規登録する" : "ログインする";
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = authMode === "register" ? "新規登録する" : "ログインする";
+        }
       }
     }
 
@@ -4314,125 +4115,136 @@
       }
     }
 
-    function updateAuthUI(isLoggedIn, customId, role) {
-      const labelEl = document.getElementById("authUserLabel");
-      const headerAdminBadge = document.getElementById("adminHeaderBadge");
-      const modalAdminBadge = document.getElementById("adminModalBadge");
-      const formSection = document.getElementById("authFormSection");
-      const accountSection = document.getElementById("accountInfoSection");
-      const loggedInIdEl = document.getElementById("loggedInCustomId");
+    function refreshUserAvatarUI() {
+      const prof = window.currentUserProfile || {};
+      const customId = window.currentCustomId || prof.customId || "user";
+      const limeName = prof.limeName || customId;
+      const avatarUrl = prof.avatarDataUrl || "";
+
+      const headerAvatarImg = document.getElementById("headerAvatarImg");
+      const headerAvatarDot = document.getElementById("headerAvatarDot");
+      if (headerAvatarImg && headerAvatarDot) {
+        if (avatarUrl && window.currentUserUid) {
+          headerAvatarImg.src = avatarUrl;
+          headerAvatarImg.classList.remove("hidden");
+          headerAvatarDot.classList.add("hidden");
+        } else {
+          headerAvatarImg.classList.add("hidden");
+          headerAvatarDot.classList.remove("hidden");
+        }
+      }
+
+      const accPreview = document.getElementById("accountAvatarPreview");
+      if (accPreview) {
+        accPreview.innerHTML = renderAvatarInner(avatarUrl, customId);
+      }
+
+      const limeHeaderName = document.getElementById("limeHeaderName");
+      const limeHeaderAvatar = document.getElementById("limeHeaderAvatar");
+      const limeProfileAvatar = document.getElementById("limeProfileAvatar");
+      const limeProfileDisplayName = document.getElementById("limeProfileDisplayName");
+      const limeProfileCustomId = document.getElementById("limeProfileCustomId");
+      const limeNameInput = document.getElementById("limeNameInput");
+
+      if (limeHeaderName) limeHeaderName.textContent = limeName;
+      if (limeHeaderAvatar) limeHeaderAvatar.innerHTML = renderAvatarInner(avatarUrl, limeName);
+      if (limeProfileAvatar) limeProfileAvatar.innerHTML = renderAvatarInner(avatarUrl, limeName);
+      if (limeProfileDisplayName) limeProfileDisplayName.textContent = limeName;
+      if (limeProfileCustomId) limeProfileCustomId.textContent = `@${customId}`;
+      if (limeNameInput && document.activeElement !== limeNameInput) {
+        limeNameInput.value = limeName;
+      }
+    }
+    window.refreshUserAvatarUI = refreshUserAvatarUI;
+
+    window.updateAuthUI = function (isLoggedIn, customId, role) {
+      const authLabel = document.getElementById("authUserLabel");
+      const adminHeaderBadge = document.getElementById("adminHeaderBadge");
       const modalTitle = document.getElementById("authModalTitle");
+      const formSection = document.getElementById("authFormSection");
+      const infoSection = document.getElementById("accountInfoSection");
+      const loggedInIdEl = document.getElementById("loggedInCustomId");
+      const adminModalBadge = document.getElementById("adminModalBadge");
 
       if (isLoggedIn && customId) {
-        labelEl.textContent = `@${customId}`;
-        loggedInIdEl.textContent = `@${customId}`;
-        formSection.classList.add("hidden");
-        accountSection.classList.remove("hidden");
-        modalTitle.textContent = "アカウント設定";
+        if (authLabel) authLabel.textContent = `@${customId}`;
+        if (loggedInIdEl) loggedInIdEl.textContent = `@${customId}`;
+        if (modalTitle) modalTitle.textContent = "アカウント設定";
+        formSection?.classList.add("hidden");
+        infoSection?.classList.remove("hidden");
 
         if (role === "admin") {
-          headerAdminBadge.classList.remove("hidden");
-          modalAdminBadge.classList.remove("hidden");
+          adminHeaderBadge?.classList.remove("hidden");
+          adminModalBadge?.classList.remove("hidden");
         } else {
-          headerAdminBadge.classList.add("hidden");
-          modalAdminBadge.classList.add("hidden");
+          adminHeaderBadge?.classList.add("hidden");
+          adminModalBadge?.classList.add("hidden");
         }
       } else {
-        labelEl.textContent = "ログイン";
-        headerAdminBadge.classList.add("hidden");
-        modalAdminBadge.classList.add("hidden");
-        accountSection.classList.add("hidden");
-        formSection.classList.remove("hidden");
-        switchAuthMode(currentAuthMode);
+        if (authLabel) authLabel.textContent = "ログイン";
+        if (modalTitle) modalTitle.textContent = "ポータルにログイン";
+        adminHeaderBadge?.classList.add("hidden");
+        adminModalBadge?.classList.add("hidden");
+        infoSection?.classList.add("hidden");
+        formSection?.classList.remove("hidden");
       }
 
       refreshUserAvatarUI();
       renderAppGrid();
-      renderPublishedAppsList();
-      renderMyPublishedAppsList();
-    }
-
-    window.refreshUserAvatarUI = refreshUserAvatarUI;
-    window.updateAuthUI = updateAuthUI;
-
-    // =========================================================
-    // 10. アイコン画像トリミング機能（最大512px正方形）
-    // =========================================================
-    const cropState = {
-      img: null,
-      baseScale: 1,
-      zoom: 1,
-      offsetX: 0,
-      offsetY: 0,
-      isDragging: false,
-      dragStartX: 0,
-      dragStartY: 0,
-      maxOutputSize: 512,
-      onConfirm: null
+      renderPublishedAppsLists();
     };
 
     function triggerAvatarUpload() {
-      if (!window.currentUserUid) {
-        openAuthModal();
-        return;
-      }
-      document.getElementById("avatarFileInput").click();
+      document.getElementById("avatarFileInput")?.click();
     }
 
     function handleAvatarFileSelected(event) {
       const file = event.target.files && event.target.files[0];
-      event.target.value = "";
       if (!file) return;
-
-      openImageCropper(file, {
+      openImageCropModal(file, {
+        targetType: "avatar",
         title: "プロフィールアイコンをトリミング",
         desc: "画像をドラッグして位置を調整し、スライダーで拡大縮小できます（最大512×512pxで保存）。",
-        maxOutputSize: 512,
-        roundGuide: true,
-        onConfirm: async (dataUrl) => {
-          if (window.savePortalStateToCloud) {
-            await window.savePortalStateToCloud({ avatarDataUrl: dataUrl });
-          }
-          refreshUserAvatarUI();
-          showToast("プロフィールアイコンを更新しました");
-        }
+        isCircle: true
       });
+      event.target.value = "";
     }
 
-    function openImageCropper(file, options = {}) {
+    // =========================================================
+    // 9. 画像トリミングモーダル（最大512px正方形出力）
+    // =========================================================
+    function openImageCropModal(file, options) {
+      cropTargetType = options.targetType || "avatar";
+      const titleEl = document.getElementById("cropModalTitle");
+      const descEl = document.getElementById("cropModalDesc");
+      const ringEl = document.getElementById("cropGuideRing");
+      const zoomSlider = document.getElementById("cropZoomSlider");
+      const zoomLabel = document.getElementById("cropZoomLabel");
+
+      if (titleEl) titleEl.textContent = options.title || "アイコンをトリミング";
+      if (descEl) descEl.textContent = options.desc || "";
+      if (ringEl) {
+        if (options.isCircle) {
+          ringEl.classList.add("rounded-full");
+          ringEl.classList.remove("rounded-2xl");
+        } else {
+          ringEl.classList.remove("rounded-full");
+          ringEl.classList.add("rounded-2xl");
+        }
+      }
+
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
         img.onload = () => {
-          const canvasSize = 260;
-          cropState.img = img;
-          cropState.baseScale = Math.max(canvasSize / img.width, canvasSize / img.height);
-          cropState.zoom = 1;
-          cropState.offsetX = 0;
-          cropState.offsetY = 0;
-          cropState.maxOutputSize = options.maxOutputSize || 512;
-          cropState.onConfirm = options.onConfirm || null;
-
-          document.getElementById("cropModalTitle").textContent = options.title || "アイコンをトリミング";
-          document.getElementById("cropModalDesc").textContent = options.desc || "ドラッグで位置調整、スライダーで拡大縮小できます。";
-
-          const guideRing = document.getElementById("cropGuideRing");
-          if (guideRing) {
-            if (options.roundGuide === false) {
-              guideRing.classList.remove("rounded-full");
-              guideRing.classList.add("rounded-[28px]");
-            } else {
-              guideRing.classList.remove("rounded-[28px]");
-              guideRing.classList.add("rounded-full");
-            }
-          }
-
-          const slider = document.getElementById("cropZoomSlider");
-          slider.value = "1";
-          document.getElementById("cropZoomLabel").textContent = "100%";
-
+          cropImageObj = img;
+          cropScale = 1;
+          cropOffsetX = 0;
+          cropOffsetY = 0;
+          if (zoomSlider) zoomSlider.value = "1";
+          if (zoomLabel) zoomLabel.textContent = "100%";
+          document.getElementById("avatarCropModal")?.classList.remove("hidden");
           drawCropCanvas();
-          document.getElementById("avatarCropModal").classList.remove("hidden");
         };
         img.src = e.target.result;
       };
@@ -4440,44 +4252,39 @@
     }
 
     function closeAvatarCropModal() {
-      document.getElementById("avatarCropModal").classList.add("hidden");
-      cropState.img = null;
-      cropState.onConfirm = null;
-    }
-
-    function clampCropOffsets() {
-      if (!cropState.img) return;
-      const canvasSize = 260;
-      const scale = cropState.baseScale * cropState.zoom;
-      const drawW = cropState.img.width * scale;
-      const drawH = cropState.img.height * scale;
-      const maxOffsetX = Math.max(0, (drawW - canvasSize) / 2);
-      const maxOffsetY = Math.max(0, (drawH - canvasSize) / 2);
-      cropState.offsetX = Math.min(maxOffsetX, Math.max(-maxOffsetX, cropState.offsetX));
-      cropState.offsetY = Math.min(maxOffsetY, Math.max(-maxOffsetY, cropState.offsetY));
+      cropImageObj = null;
+      document.getElementById("avatarCropModal")?.classList.add("hidden");
     }
 
     function drawCropCanvas() {
       const canvas = document.getElementById("cropCanvas");
-      if (!canvas || !cropState.img) return;
+      if (!canvas || !cropImageObj) return;
       const ctx = canvas.getContext("2d");
-      const canvasSize = 260;
+      const size = canvas.width;
 
-      clampCropOffsets();
-      ctx.clearRect(0, 0, canvasSize, canvasSize);
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, size, size);
 
-      const scale = cropState.baseScale * cropState.zoom;
-      const drawW = cropState.img.width * scale;
-      const drawH = cropState.img.height * scale;
-      const dx = (canvasSize - drawW) / 2 + cropState.offsetX;
-      const dy = (canvasSize - drawH) / 2 + cropState.offsetY;
+      const baseScale = Math.max(size / cropImageObj.width, size / cropImageObj.height);
+      const effectiveScale = baseScale * cropScale;
+      const drawW = cropImageObj.width * effectiveScale;
+      const drawH = cropImageObj.height * effectiveScale;
 
-      ctx.drawImage(cropState.img, dx, dy, drawW, drawH);
+      const maxPanX = Math.max(0, (drawW - size) / 2);
+      const maxPanY = Math.max(0, (drawH - size) / 2);
+      cropOffsetX = Math.max(-maxPanX, Math.min(maxPanX, cropOffsetX));
+      cropOffsetY = Math.max(-maxPanY, Math.min(maxPanY, cropOffsetY));
+
+      const x = (size - drawW) / 2 + cropOffsetX;
+      const y = (size - drawH) / 2 + cropOffsetY;
+      ctx.drawImage(cropImageObj, x, y, drawW, drawH);
     }
 
     function handleCropZoomChange(event) {
-      cropState.zoom = parseFloat(event.target.value) || 1;
-      document.getElementById("cropZoomLabel").textContent = `${Math.round(cropState.zoom * 100)}%`;
+      cropScale = parseFloat(event.target.value) || 1;
+      const zoomLabel = document.getElementById("cropZoomLabel");
+      if (zoomLabel) zoomLabel.textContent = `${Math.round(cropScale * 100)}%`;
       drawCropCanvas();
     }
 
@@ -4485,142 +4292,129 @@
       const canvas = document.getElementById("cropCanvas");
       if (!canvas) return;
 
-      canvas.addEventListener("mousedown", (e) => {
-        if (!cropState.img) return;
-        cropState.isDragging = true;
-        cropState.dragStartX = e.clientX - cropState.offsetX;
-        cropState.dragStartY = e.clientY - cropState.offsetY;
+      canvas.addEventListener("pointerdown", (e) => {
+        isCropDragging = true;
+        cropDragStartX = e.clientX - cropOffsetX;
+        cropDragStartY = e.clientY - cropOffsetY;
+        canvas.setPointerCapture(e.pointerId);
       });
 
-      window.addEventListener("mousemove", (e) => {
-        if (!cropState.isDragging || !cropState.img) return;
-        cropState.offsetX = e.clientX - cropState.dragStartX;
-        cropState.offsetY = e.clientY - cropState.dragStartY;
+      canvas.addEventListener("pointermove", (e) => {
+        if (!isCropDragging) return;
+        cropOffsetX = e.clientX - cropDragStartX;
+        cropOffsetY = e.clientY - cropDragStartY;
         drawCropCanvas();
       });
 
-      window.addEventListener("mouseup", () => {
-        cropState.isDragging = false;
-      });
-
-      canvas.addEventListener("touchstart", (e) => {
-        if (!cropState.img || e.touches.length !== 1) return;
-        const t = e.touches[0];
-        cropState.isDragging = true;
-        cropState.dragStartX = t.clientX - cropState.offsetX;
-        cropState.dragStartY = t.clientY - cropState.offsetY;
-      }, { passive: true });
-
-      canvas.addEventListener("touchmove", (e) => {
-        if (!cropState.isDragging || !cropState.img || e.touches.length !== 1) return;
-        e.preventDefault();
-        const t = e.touches[0];
-        cropState.offsetX = t.clientX - cropState.dragStartX;
-        cropState.offsetY = t.clientY - cropState.dragStartY;
-        drawCropCanvas();
-      }, { passive: false });
-
-      canvas.addEventListener("touchend", () => {
-        cropState.isDragging = false;
-      });
+      const endDrag = () => {
+        isCropDragging = false;
+      };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
     }
 
     async function confirmAvatarCrop() {
-      if (!cropState.img) return;
-      const saveBtn = document.getElementById("cropSaveBtn");
-      saveBtn.disabled = true;
-      saveBtn.textContent = "保存中...";
+      if (!cropImageObj) return;
+      const previewSize = 260;
+      const outSize = cropTargetType === "avatar" ? 512 : 256;
 
-      try {
-        const canvasSize = 260;
-        const scale = cropState.baseScale * cropState.zoom;
-        const drawW = cropState.img.width * scale;
-        const drawH = cropState.img.height * scale;
-        const dx = (canvasSize - drawW) / 2 + cropState.offsetX;
-        const dy = (canvasSize - drawH) / 2 + cropState.offsetY;
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = outSize;
+      outCanvas.height = outSize;
+      const ctx = outCanvas.getContext("2d");
 
-        const srcX = Math.max(0, -dx / scale);
-        const srcY = Math.max(0, -dy / scale);
-        const srcSize = Math.min(cropState.img.width - srcX, cropState.img.height - srcY, canvasSize / scale);
+      const ratio = outSize / previewSize;
+      const baseScale = Math.max(previewSize / cropImageObj.width, previewSize / cropImageObj.height);
+      const effectiveScale = baseScale * cropScale * ratio;
+      const drawW = cropImageObj.width * effectiveScale;
+      const drawH = cropImageObj.height * effectiveScale;
+      const x = (outSize - drawW) / 2 + cropOffsetX * ratio;
+      const y = (outSize - drawH) / 2 + cropOffsetY * ratio;
 
-        const outSize = Math.min(cropState.maxOutputSize, Math.max(128, Math.round(srcSize)));
-        const outCanvas = document.createElement("canvas");
-        outCanvas.width = outSize;
-        outCanvas.height = outSize;
-        const outCtx = outCanvas.getContext("2d");
-        outCtx.fillStyle = "#ffffff";
-        outCtx.fillRect(0, 0, outSize, outSize);
-        outCtx.drawImage(cropState.img, srcX, srcY, srcSize, srcSize, 0, 0, outSize, outSize);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, outSize, outSize);
+      ctx.drawImage(cropImageObj, x, y, drawW, drawH);
 
-        const dataUrl = outCanvas.toDataURL("image/jpeg", 0.85);
-        const callback = cropState.onConfirm;
-        closeAvatarCropModal();
-        if (typeof callback === "function") {
-          await callback(dataUrl);
+      const dataUrl = outCanvas.toDataURL("image/jpeg", 0.85);
+      const target = cropTargetType;
+      closeAvatarCropModal();
+
+      if (target === "reqIcon") {
+        selectedReqIconImage = dataUrl;
+        updateReqPreview();
+        showToast("アプリアイコン画像をセットしました");
+      } else if (target === "editAppIcon") {
+        selectedEditIconImage = dataUrl;
+        updateEditAppPreview();
+        showToast("アプリアイコン画像を更新しました");
+      } else {
+        try {
+          await window.savePortalStateToCloud({ avatarDataUrl: dataUrl });
+          refreshUserAvatarUI();
+          showToast("プロフィールアイコンを更新しました");
+        } catch (err) {
+          showToast("アイコンの保存に失敗しました");
         }
-      } catch (err) {
-        showToast("画像の保存に失敗しました");
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = "保存する";
       }
     }
 
     // =========================================================
-    // 11. OSブラウザ通知（Web Notifications API）& トースト通知 & 初期化
+    // 10. ブラウザOS通知（Web Notifications API）
     // =========================================================
     function updateNotificationPermissionUI() {
-      const limeStatusEl = document.getElementById("limeNotifStatusText");
-      const limeBtnEl = document.getElementById("limeNotifEnableBtn");
-      const accBadgeEl = document.getElementById("accountNotifBadge");
+      const supported = typeof Notification !== "undefined";
+      const perm = supported ? Notification.permission : "unsupported";
 
-      if (typeof Notification === "undefined") {
-        if (limeStatusEl) limeStatusEl.textContent = "このブラウザはOS通知に対応していません";
-        if (limeBtnEl) {
-          limeBtnEl.textContent = "非対応";
-          limeBtnEl.disabled = true;
-          limeBtnEl.className = "shrink-0 bg-slate-100 text-slate-400 text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-200 cursor-not-allowed";
+      const accBadge = document.getElementById("accountNotifBadge");
+      const limeBtn = document.getElementById("limeNotifEnableBtn");
+      const limeStatus = document.getElementById("limeNotifStatusText");
+
+      if (accBadge) {
+        if (!supported) {
+          accBadge.textContent = "非対応";
+          accBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-400";
+        } else if (perm === "granted") {
+          accBadge.textContent = "有効";
+          accBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
+        } else if (perm === "denied") {
+          accBadge.textContent = "ブロック中";
+          accBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300";
+        } else {
+          accBadge.textContent = "未設定";
+          accBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300";
         }
-        if (accBadgeEl) {
-          accBadgeEl.textContent = "非対応";
-          accBadgeEl.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-500";
-        }
-        return;
       }
 
-      const perm = Notification.permission;
-      if (perm === "granted") {
-        if (limeStatusEl) limeStatusEl.textContent = "通知は有効です（バックグラウンド時に表示）";
-        if (limeBtnEl) {
-          limeBtnEl.textContent = "通知ON ✓";
-          limeBtnEl.className = "shrink-0 bg-lime-100 text-lime-700 text-xs font-bold px-3.5 py-2 rounded-xl border border-lime-200 cursor-pointer";
-        }
-        if (accBadgeEl) {
-          accBadgeEl.textContent = "ON ✓";
-          accBadgeEl.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300";
-        }
-      } else if (perm === "denied") {
-        if (limeStatusEl) limeStatusEl.textContent = "ブラウザ設定で通知がブロックされています";
-        if (limeBtnEl) {
-          limeBtnEl.textContent = "ブロック中";
-          limeBtnEl.className = "shrink-0 bg-rose-50 text-rose-600 text-xs font-bold px-3.5 py-2 rounded-xl border border-rose-200 cursor-pointer";
-        }
-        if (accBadgeEl) {
-          accBadgeEl.textContent = "ブロック中";
-          accBadgeEl.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300";
-        }
-      } else {
-        if (limeStatusEl) limeStatusEl.textContent = "新着メッセージ時にOS通知を表示";
-        if (limeBtnEl) {
-          limeBtnEl.textContent = "通知を許可";
-          limeBtnEl.className = "shrink-0 bg-slate-100 hover:bg-lime-500 hover:text-white active:scale-95 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl border border-slate-200 transition cursor-pointer";
-        }
-        if (accBadgeEl) {
-          accBadgeEl.textContent = "未設定";
-          accBadgeEl.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300";
+      if (limeBtn && limeStatus) {
+        if (perm === "granted") {
+          limeBtn.textContent = "テスト通知";
+          limeStatus.textContent = "OS通知は有効です（新着時に通知）";
+        } else if (perm === "denied") {
+          limeBtn.textContent = "設定を確認";
+          limeStatus.textContent = "ブラウザ側で通知がブロックされています";
+        } else {
+          limeBtn.textContent = "通知を許可";
+          limeStatus.textContent = "新着メッセージ時にOS通知を表示";
         }
       }
     }
+
+    function triggerBrowserNotification(title, options = {}, onClickCallback = null) {
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      try {
+        const notif = new Notification(title, options);
+        notif.onclick = () => {
+          window.focus();
+          notif.close();
+          if (typeof onClickCallback === "function") {
+            onClickCallback();
+          }
+        };
+      } catch (err) {
+        console.warn("通知表示エラー:", err);
+      }
+    }
+    window.triggerBrowserNotification = triggerBrowserNotification;
 
     async function requestBrowserNotificationPermission() {
       if (typeof Notification === "undefined") {
@@ -4630,7 +4424,7 @@
 
       if (Notification.permission === "granted") {
         updateNotificationPermissionUI();
-        triggerBrowserNotification("Team App Portal", {
+        triggerBrowserNotification(APP_TITLE, {
           body: "ブラウザ通知はすでに有効になっています！",
           tag: "portal_test"
         });
@@ -4648,7 +4442,7 @@
         const result = await Notification.requestPermission();
         updateNotificationPermissionUI();
         if (result === "granted") {
-          triggerBrowserNotification("Team App Portal", {
+          triggerBrowserNotification(APP_TITLE, {
             body: "通知が有効になりました！LIMEの新着メッセージをお知らせします。",
             tag: "portal_enabled"
           });
@@ -4661,76 +4455,11 @@
       }
     }
 
-    function triggerBrowserNotification(title, options = {}, onClickHandler = null) {
-      if (typeof Notification === "undefined" || Notification.permission !== "granted") {
-        return;
-      }
-      try {
-        const notif = new Notification(title, {
-          body: options.body || "",
-          icon: options.icon || undefined,
-          tag: options.tag || undefined,
-          renotify: Boolean(options.tag)
-        });
-        notif.onclick = () => {
-          try { window.focus(); } catch (e) {}
-          notif.close();
-          if (typeof onClickHandler === "function") {
-            onClickHandler();
-          }
-        };
-      } catch (err) {
-        console.warn("OS通知表示エラー:", err);
-      }
-    }
-
-    window.triggerBrowserNotification = triggerBrowserNotification;
-    window.getChatDisplayInfo = getChatDisplayInfo;
-    window.openRegistryApp = openRegistryApp;
-    window.switchRegistryTab = switchRegistryTab;
-    window.openLimeApp = openLimeApp;
-    window.switchLimeTab = switchLimeTab;
-    window.openLimeChatRoom = openLimeChatRoom;
-
-    let toastTimeout = null;
-    function showToast(message) {
-      const el = document.getElementById("toastContainer");
-      if (!el) return;
-      el.textContent = message;
-      el.classList.remove("opacity-0");
-      el.classList.add("opacity-100");
-      clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        el.classList.remove("opacity-100");
-        el.classList.add("opacity-0");
-      }, 2800);
-    }
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        if (!document.getElementById("avatarCropModal").classList.contains("hidden")) {
-          closeAvatarCropModal();
-        } else if (!document.getElementById("editCustomAppModal").classList.contains("hidden")) {
-          closeEditCustomAppModal();
-        } else if (!document.getElementById("limeGroupSettingsModal").classList.contains("hidden")) {
-          closeLimeGroupSettingsModal();
-        } else if (!document.getElementById("limeNewTalkModal").classList.contains("hidden")) {
-          closeLimeNewTalkModal();
-        } else if (!document.getElementById("authModal").classList.contains("hidden")) {
-          closeAuthModal();
-        } else if (document.getElementById("limeAppViewer").classList.contains("open")) {
-          closeLimeApp();
-        } else if (document.getElementById("registryAppViewer").classList.contains("open")) {
-          closeRegistryApp();
-        } else if (document.getElementById("appViewer").classList.contains("open")) {
-          closeApp();
-        } else if (isEditMode) {
-          exitEditMode();
-        }
-      }
-    });
-
+    // =========================================================
+    // 11. 初期化エントリーポイント
+    // =========================================================
     window.addEventListener("DOMContentLoaded", () => {
+      document.title = APP_TITLE;
       updateClock();
       setInterval(updateClock, 1000);
       applyWallpaperVisual();
